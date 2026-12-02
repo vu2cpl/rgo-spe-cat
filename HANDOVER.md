@@ -7,6 +7,9 @@
 
 ## Current state
 
+- **TCP CAT keepalive since 2026-12-02:** a client that vanishes without closing frees its
+  slot within ~25 s (Known gotchas); the heartbeat's `cat_clients` shows slots in use.
+
 - **In service 2026-11-15:** box built and installed; radio CAT, RX audio
   (35 dB, preamp on), TX audio (ALC 1–2 dots, Mac output max), RTS PTT and
   the SPE CAT link all working. Wiring: `docs/wiring.svg`.
@@ -259,8 +262,8 @@ radio → SPE path doesn't need Wi-Fi.
   11.13); Integrated Solution store and Robu.in are the fallbacks. On arrival: remove
   R1 and wire two new panel jacks direct to the board (no splitter).
 - [ ] Optional: small status web page (deferred; MQTT + LED cover it for now)
-- [ ] Flash the TCP keepalive change (2026-12-02, built, not yet flashed) and test that a vanished
-  client's slot frees. Needs Manoj's OK: the box reboots (CAT to the amp and PC drops ~10 s).
+- [x] ~~Flash the TCP keepalive change and test that a vanished client's slot frees~~ — flashed OTA
+  2026-12-02 17:58 on Manoj's OK, tested the same minute (What changed).
 
 ## Next steps
 
@@ -345,7 +348,12 @@ radio → SPE path doesn't need Wi-Fi.
 ## What changed
 
 - **2026-12-02** — **TCP CAT: keepalive on every client, so dead clients free their
-  slots** (built; flashing waits for Manoj's OK). `SO_KEEPALIVE` with idle 10 s,
+  slots.** Flashed over Wi-Fi (`ota.sh`) 17:58 IST on Manoj's OK; back in ~30 s,
+  radio link and `IF;` fine. Tested: a client on noderedpi4 connected, then a temporary
+  nftables table on the Pi dropped its packets both ways (a client vanishing without
+  closing); `cat_clients` went 2 → 1 within 30 s (blocked 18:02:26, gone by 18:03:02).
+  A Mac client quiet for 70 s still got its `IF;` answered. Table removed afterwards.
+  (The Pi has no `iptables`; use `sudo nft` for this kind of test.) `SO_KEEPALIVE` with idle 10 s,
   interval 5 s, 3 probes: a vanished client is dropped within ~25 s, a live quiet one
   answers the probes and stays. Serial logs `[TCP] client <ip> gone` and `[TCP] refused
   <ip>: all 3 slots in use`; the MQTT heartbeat carries `cat_clients`. `ota.sh` now
