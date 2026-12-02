@@ -251,8 +251,10 @@ radio → SPE path doesn't need Wi-Fi.
   levels to max, remeasure, check fit). Plug A in to fill its "not
   recorded" fields.
 - [ ] Optional: TCI server with audio over Wi-Fi, replacing the USB audio
-  cable. Hardware plan in `docs/TCI_PLAN.md`. First step: measure the
-  LINE OUT voltage. Board chosen: WM8960 Audio Board, Waveshare layout;
+  cable. Hardware plan in `docs/TCI_PLAN.md`. **On hold until the WM8960
+  boards arrive** (Manoj, 2026-12-02). RGO gives LINE OUT as about -15 dBm
+  (`docs/BOX_PLAN.md`); still measure it on the bench. Ask Boris whether a
+  larger R25 is safe for more gain. Board chosen: WM8960 Audio Board, Waveshare layout;
   **2 ordered 2026-11-19** from AliExpress diymore (33034299768, SGD
   11.13); Integrated Solution store and Robu.in are the fallbacks. On arrival: remove
   R1 and wire two new panel jacks direct to the board (no splitter).
