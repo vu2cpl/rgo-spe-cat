@@ -99,6 +99,7 @@ void mqttLoop(const RigState& s) {
     doc["uptime_s"] = millis() / 1000;
     doc["rssi"]     = WiFi.RSSI();
     doc["radio"]    = ftdi::connected();
+    doc["cat_clients"] = tcpcat::clientCount();   // TCP CAT slots in use (of CAT_TCP_MAX_CLIENTS)
     char buf[160];
     serializeJson(doc, buf);
     mqtt.publish(T_STATUS, buf, true);

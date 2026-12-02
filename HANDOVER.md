@@ -195,7 +195,7 @@ red = no radio on USB · blinking blue = no Wi-Fi.
 - Broker `<broker-ip>:1883` (`MQTT_HOST` in `secrets.h`), auth required; role `iot`, password in
   `include/secrets.h` (git-ignored; from the shack password manager).
 - `shack/rgo-spe-cat/status` — retained; `{"event":"online"}` on connect, LWT
-  `{"event":"offline"}`, heartbeat every 30 s (`uptime_s`, `rssi`, `radio`).
+  `{"event":"offline"}`, heartbeat every 30 s (`uptime_s`, `rssi`, `radio`, `cat_clients`).
 - `shack/rgo-spe-cat/rig` — retained, on change (max 4/s):
   `{"ok":true,"freq_hz":7117850,"band":"40m","mode":"LSB","tx":false}`, or
   `{"ok":false}` when the radio stops answering.
@@ -259,6 +259,8 @@ radio → SPE path doesn't need Wi-Fi.
   11.13); Integrated Solution store and Robu.in are the fallbacks. On arrival: remove
   R1 and wire two new panel jacks direct to the board (no splitter).
 - [ ] Optional: small status web page (deferred; MQTT + LED cover it for now)
+- [ ] Flash the TCP keepalive change (2026-12-02, built, not yet flashed) and test that a vanished
+  client's slot frees. Needs Manoj's OK: the box reboots (CAT to the amp and PC drops ~10 s).
 
 ## Next steps
 
@@ -270,6 +272,16 @@ radio → SPE path doesn't need Wi-Fi.
 4. ~~Key up with the amp in operate on a few bands~~ (done). ~~Box it up~~ (done 2026-11-15: printed, installed, audio wired direct with no pad, RTS PTT working).
 
 ## Known gotchas
+
+- **A TCP CAT client that vanished used to hold its slot until the bridge restarted**
+  (found 2026-12-02). A slot frees only when its connection reports closed, and a client
+  that disappears without closing (reboot, power cut) never sends that; the bridge would
+  only notice on its next write, and it writes only in reply to a command. The RX antenna
+  switch, rebooted several times with its Kenwood input on, filled all 3 slots; new
+  clients were then closed at once, and the switch's firmware (cpl.7) ran out of memory
+  over it. Fixed by TCP keepalive on every client (`CAT_TCP_KEEP*`, ~25 s); the switch
+  got its own fix in its cpl.8. A fixed idle timeout was rejected: a live client can be
+  quiet for long (rigctld with nothing to ask), and the PTT owner must not be cut off.
 
 - **The SPE's TTL CAT is inverted** (idles low). With a normal UART the
   S3 read its `IF;` polls as `62 5B 2E` (`b[.`) and the amp ignored the S3's
@@ -331,6 +343,14 @@ radio → SPE path doesn't need Wi-Fi.
   radio's DTR/RTS PTT/key setting before probing.
 
 ## What changed
+
+- **2026-12-02** — **TCP CAT: keepalive on every client, so dead clients free their
+  slots** (built; flashing waits for Manoj's OK). `SO_KEEPALIVE` with idle 10 s,
+  interval 5 s, 3 probes: a vanished client is dropped within ~25 s, a live quiet one
+  answers the probes and stays. Serial logs `[TCP] client <ip> gone` and `[TCP] refused
+  <ip>: all 3 slots in use`; the MQTT heartbeat carries `cat_clients`. `ota.sh` now
+  uploads from `$PLATFORMIO_WORKSPACE_DIR` when it is set. Cause and test in Known
+  gotchas.
 
 - **2026-12-02** — Boris (RGO) confirmed by email that ACC1 LINE OUT is
   about -15 dBm (≈ 138 mV RMS into 600 Ω), taken after the product

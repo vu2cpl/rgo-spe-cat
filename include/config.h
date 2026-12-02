@@ -47,6 +47,16 @@
 #define CAT_TCP_PORT       4533
 #define CAT_TCP_MAX_CLIENTS 3
 #define CAT_TCP_LOG        0     // 1 = log every TCP command, reply and time on the console
+// Dead clients (2026-12-02): every client gets TCP keepalive. A slot is free
+// only once its connection reports closed, and a client that vanished without
+// closing (reboot, power cut) never sends that, so it used to hold its slot
+// until the bridge restarted. Now a quiet connection is probed: a vanished
+// client doesn't answer (or answers with a reset) and its slot frees itself,
+// ~25 s at most. A live but quiet client (rigctld with nothing to ask)
+// answers the probes in its TCP stack and is never dropped.
+#define CAT_TCP_KEEPIDLE_S   10    // quiet time before the first probe
+#define CAT_TCP_KEEPINTVL_S  5     // time between probes
+#define CAT_TCP_KEEPCNT      3     // unanswered probes before the connection is closed
 
 // ── PTT via the radio's USB RTS line ──────────────────────
 // The RGO ONE's CAT "TX;" only shows TX: no RF, no amp key, ACC1 audio not

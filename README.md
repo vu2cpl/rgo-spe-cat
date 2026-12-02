@@ -73,11 +73,18 @@ Hamlib / WSJT-X: rig **Kenwood TS-480**, PTT via CAT. In WSJT-X put
 Hamlib rig that field takes the network address. The RGO ONE doesn't answer `MD;`,
 `FW;`, `PS;` or `AI;`, so the TCP server answers those itself.
 
+The server takes 3 clients at once (`CAT_TCP_MAX_CLIENTS`); a 4th is accepted and
+closed at once. Each client gets TCP keepalive, so one that disappears without
+closing (a reboot or a power cut) frees its slot within about 25 s. A client that
+is connected but quiet answers the keepalive and keeps its slot. Users today: WSJT-X
+or Hamlib on the Mac, and the RX antenna switch (`vucg-antenna-switch`, Kenwood input).
+
 ## MQTT
 
 - Broker: `MQTT_HOST` in `secrets.h`, port 1883 (auth required — `iot` role account in `secrets.h`;
   the broker ACL grants `iot` write on `shack/rgo-spe-cat/#`).
-- `shack/rgo-spe-cat/status` — retained; LWT `{"event":"offline"}`, 30 s heartbeat.
+- `shack/rgo-spe-cat/status` — retained; LWT `{"event":"offline"}`, 30 s heartbeat
+  (`uptime_s`, `rssi`, `radio`, and `cat_clients` = TCP CAT slots in use).
 - `shack/rgo-spe-cat/rig` — retained; `{"ok","freq_hz","band","mode","tx"}`.
 
 ## Layout

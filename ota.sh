@@ -29,4 +29,6 @@ PASS=$(sed -n 's/^#define OTA_PASS[[:space:]]*"\(.*\)".*/\1/p' include/secrets.h
 
 "$PIO" run -e "$ENV"
 echo "→ OTA to $IP (call-back on TCP $HOST_PORT)"
-exec "$PY" "$ESPOTA" -r -i "$IP" -P "$HOST_PORT" ${PASS:+-a "$PASS"} -f ".pio/build/$ENV/firmware.bin"
+# The build lands in PlatformIO's workspace: .pio, or $PLATFORMIO_WORKSPACE_DIR when set (scratch disk).
+BIN="${PLATFORMIO_WORKSPACE_DIR:-.pio}/build/$ENV/firmware.bin"
+exec "$PY" "$ESPOTA" -r -i "$IP" -P "$HOST_PORT" ${PASS:+-a "$PASS"} -f "$BIN"

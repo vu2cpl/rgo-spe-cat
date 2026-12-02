@@ -8,12 +8,17 @@
 // Replies mimic the radio's own echo ("TX0;" / "RX0;"), which Hamlib already
 // worked with. RTS also drops when the keying client disconnects, when the
 // radio's USB goes away, and after PTT_MAX_MS.
+//
+// Slots: CAT_TCP_MAX_CLIENTS; a new client is refused when all are in use.
+// Every client gets TCP keepalive (CAT_TCP_KEEP*), so one that vanished
+// without closing frees its slot within ~25 s instead of holding it forever.
 
 #include "tcp_cat.h"
 #include "rig.h"
 #include "ftdi_host.h"
 #include "config.h"
 #include <WiFi.h>
+#include <lwip/sockets.h>   // SO_KEEPALIVE, TCP_KEEPIDLE / KEEPINTVL / KEEPCNT
 
 namespace tcpcat {
 namespace {
@@ -24,8 +29,30 @@ struct Client {
   WiFiClient sock;
   char       buf[64];
   size_t     n = 0;
+  bool       up = false;   // seen connected; logs "gone" once when that ends
+  IPAddress  ip;           // remoteIP() is gone once the connection is
 };
 Client g_clients[CAT_TCP_MAX_CLIENTS];
+volatile int g_inUse = 0;   // written by tcpTask, read by the MQTT heartbeat
+
+// Is the client still there? Logs the moment a client goes, whether it closed
+// or its keepalive probes went unanswered.
+bool alive(Client& c) {
+  if (c.sock.connected()) return true;
+  if (c.up) {
+    c.up = false;
+    Serial.printf("[TCP] client %s gone\n", c.ip.toString().c_str());
+  }
+  return false;
+}
+
+void keepAlive(WiFiClient& s) {
+  int on = 1, idle = CAT_TCP_KEEPIDLE_S, intvl = CAT_TCP_KEEPINTVL_S, cnt = CAT_TCP_KEEPCNT;
+  s.setSocketOption(SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+  s.setSocketOption(IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+  s.setSocketOption(IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
+  s.setSocketOption(IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
+}
 
 // ── PTT state (touched only by tcpTask) ──────────────────
 int      g_pttOwner = -1;   // index of the client that keyed; -1 = not keyed
@@ -55,7 +82,7 @@ bool isTxCmd(const char* cmd) {
 
 void pttWatchdog() {
   if (g_pttOwner < 0) return;
-  if (!g_clients[g_pttOwner].sock.connected()) pttOff("client gone");
+  if (!alive(g_clients[g_pttOwner])) pttOff("client gone");
   else if (millis() - g_pttSince > PTT_MAX_MS) pttOff("max key-down time");
   else if (!ftdi::connected()) pttOff("radio USB gone");
 }
@@ -123,20 +150,29 @@ void tcpTask(void*) {
     if (incoming) {
       bool placed = false;
       for (auto& c : g_clients) {
-        if (!c.sock.connected()) {
+        if (!alive(c)) {
           c.sock = incoming;
           c.sock.setNoDelay(true);
+          keepAlive(c.sock);
           c.n = 0;
+          c.up = true;
+          c.ip = incoming.remoteIP();
           placed = true;
-          Serial.printf("[TCP] client %s\n", incoming.remoteIP().toString().c_str());
+          Serial.printf("[TCP] client %s\n", c.ip.toString().c_str());
           break;
         }
       }
-      if (!placed) incoming.stop();
+      if (!placed) {
+        Serial.printf("[TCP] refused %s: all %d slots in use\n",
+                      incoming.remoteIP().toString().c_str(), CAT_TCP_MAX_CLIENTS);
+        incoming.stop();
+      }
     }
+    int inUse = 0;
     for (int i = 0; i < CAT_TCP_MAX_CLIENTS; i++) {
       Client& c = g_clients[i];
-      if (!c.sock.connected()) continue;
+      if (!alive(c)) continue;
+      inUse++;
       while (c.sock.available()) {
         char ch = c.sock.read();
         if (ch == '\r' || ch == '\n') continue;
@@ -145,11 +181,14 @@ void tcpTask(void*) {
         else if (c.n >= sizeof(c.buf) - 1) c.n = 0;
       }
     }
+    g_inUse = inUse;
     vTaskDelay(pdMS_TO_TICKS(5));
   }
 }
 
 }  // namespace
+
+int clientCount() { return g_inUse; }
 
 void begin() {
   xTaskCreatePinnedToCore(tcpTask, "tcpcat", 6144, nullptr, 4, nullptr, 1);
