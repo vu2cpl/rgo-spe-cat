@@ -1,7 +1,7 @@
 # RGO ONE SPE CAT Server — Project Handover
 *For continuation in a new Claude session*
 
-**Created:** 2026-11-14 · **Last updated:** 2026-11-19 · **Type:** ESP firmware (ESP32-S3 N16R8)
+**Created:** 2026-11-14 · **Last updated:** 2026-12-02 · **Type:** ESP firmware (ESP32-S3 N16R8)
 
 ---
 
@@ -329,6 +329,14 @@ radio → SPE path doesn't need Wi-Fi.
   radio's DTR/RTS PTT/key setting before probing.
 
 ## What changed
+
+- **2026-12-02** — Boris (RGO) confirmed by email that ACC1 LINE OUT is
+  about -15 dBm (≈ 138 mV RMS into 600 Ω), taken after the product
+  detector and first preamp, with no level adjustment in the radio; set the
+  level with the PC sound card's gain. Recorded in `docs/BOX_PLAN.md`
+  (RX level section). No change to the cable or the TCI board choice: the
+  WM8960 input gain covers it. Still open: ask Boris whether a larger R25
+  is a safe way to raise LINE OUT gain.
 
 - **2026-11-19** — Added `docs/TCI_PLAN.md`: hardware requirement for a
   TCI server on the S3 with audio over Wi-Fi, so the USB audio cable to the

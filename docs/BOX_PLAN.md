@@ -141,6 +141,16 @@ up), **preamp on** and **ATT off**. The only hardware route to more level
 inside the radio is a larger R25 (SMD rework); an external preamp is
 simpler.
 
+**Manufacturer's figure (Boris, RGO, by email 2026-12-02):** LINE OUT is
+taken just after the product detector and the first audio preamp, at
+**about -15 dBm** (≈ 138 mV RMS into 600 Ω, about −17 dBV). That is well
+below 0.3–1 V line level. His advice is to set the level with the PC
+sound card's gain, which is already at maximum here, so this confirms
+that the radio has no level adjustment of its own. The -15 dBm is likely a
+strong-signal figure; band noise alone sits much lower, which fits the
+25–35 dB seen in WSJT-X. Not yet asked: whether R25 is the right part to
+change for more gain on the old RGO ONE, and what value to use.
+
 **TX level (measured 2026-11-15):** OUT tip direct to LINE IN + (the 1 k
 was removed). With the Mac output at max, ALC shows just 1–2 dots, which is
 right, so there is no headroom to spare: run the Mac output at max and trim
