@@ -73,6 +73,34 @@ Hamlib / WSJT-X: rig **Kenwood TS-480**, PTT via CAT. In WSJT-X put
 Hamlib rig that field takes the network address. The RGO ONE doesn't answer `MD;`,
 `FW;`, `PS;` or `AI;`, so the TCP server answers those itself.
 
+The Mac connects through the box over the network, not over USB to the
+radio: the box is the only device on the radio's USB CAT port.
+
+**WSJT-X on macOS:** WSJT-X menu → **Preferences…** → **Radio** tab.
+
+| Setting | Value |
+|---|---|
+| Rig | Kenwood TS-480 |
+| Serial Port | `rgo-spe-cat.local:4533` (or the box's IP followed by `:4533`) |
+| Baud rate, data/stop bits, handshake | Not used over the network; leave at their defaults |
+| PTT Method | **CAT** (the box turns `TX;` into the radio's USB RTS line) |
+| Mode | None (the radio doesn't answer `MD;`; no other setting has been tested) |
+| Split Operation | None (Rig and Fake It have not been tested) |
+| Poll Interval | 1 s (the box adds only ~7 ms) |
+
+Click **Test CAT**, then **Test PTT**. Test PTT should give RF out and key
+the amp. On the **Audio** tab, set Input and Output to **USB Audio Device**
+(the C-Media dongle), with the Mac's input and output levels for the
+dongle at maximum.
+
+**On the radio:** menu 33 RTS = ON (PTT from USB RTS), menu 02 LINE IN =
+E (external, so TX audio comes from ACC1), VOX off. For receive: preamp
+on, RF gain fully up, ATT off (about 35 dB in WSJT-X).
+
+**Hamlib:** `rigctl -m 2028 -r rgo-spe-cat.local:4533`. JTDX and MSHV take
+the same settings: rig TS-480, the network address in the port field,
+PTT via CAT.
+
 The server takes 3 clients at once (`CAT_TCP_MAX_CLIENTS`); a 4th is accepted and
 closed at once. Each client gets TCP keepalive, so one that disappears without
 closing (a reboot or a power cut) frees its slot within about 25 s. A client that

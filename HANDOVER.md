@@ -347,6 +347,12 @@ radio → SPE path doesn't need Wi-Fi.
 
 ## What changed
 
+- **2026-12-02** — README "PC software" now has the full WSJT-X Radio tab
+  settings for the Mac (TS-480, `rgo-spe-cat.local:4533`, PTT CAT, Mode
+  None, Split None), the Audio tab, and the radio menus (33 RTS ON, 02 LINE
+  IN = E, VOX off). The box's IP stays out of the public repo on purpose;
+  find it with `dscacheutil -q host -a name rgo-spe-cat.local`.
+
 - **2026-12-02** — **TCP CAT: keepalive on every client, so dead clients free their
   slots.** Flashed over Wi-Fi (`ota.sh`) 17:58 IST on Manoj's OK; back in ~30 s,
   radio link and `IF;` fine. Tested: a client on noderedpi4 connected, then a temporary
