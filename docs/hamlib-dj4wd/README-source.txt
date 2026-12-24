@@ -20,6 +20,7 @@ Inhalt dieses Archivs
     Makefile.am                  Build-Konfiguration
     rgo_one_v6.c                 Backend-Implementierung RGO ONE V6
     rgo_one_v1v5.c               Backend-Implementierung RGO ONE V1-V5
+    rgo.h                        Gemeinsame Deklarationen beider Backends
     README.de.md                 Dokumentation (Deutsch)
     README.en.md                 Dokumentation (Englisch)
   testscripte/
@@ -76,8 +77,8 @@ Kontrolle:
 
   rigctl -l | grep -i rgo
   # Erwartete Ausgabe:
-  # 43001  LZ2JR  RGO ONE V6     20261007.0  Stable  RIG_MODEL_RGOONE_V6
-  # 43002  LZ2JR  RGO ONE V1-V5  20261007.0  Stable  RIG_MODEL_RGOONE_V1V5
+  # 43001  LZ2JR  RGO ONE V6     20261222.0  Stable  RIG_MODEL_RGOONE_V6
+  # 43002  LZ2JR  RGO ONE V1-V5  20261222.0  Stable  RIG_MODEL_RGOONE_V1V5
 
 
 Variante 2: Dateien manuell einfügen
@@ -116,7 +117,7 @@ Optionen:
   --tune           Antennentuner-Test einschliessen (Sender aktiv!)
   --ptt            PTT-Test einschliessen (Sender aktiv!)
   --test-mem       MR/MW-Speicherkanal-Schreibtest einschliessen (standardmaessig
-                    aus: kann den TRX im Memory-Modus haengen lassen, siehe
+                    aus: kann den TRX vor FW 1.11 im Memory-Modus haengen lassen, siehe
                     README.de.md im rigs/rgo/-Verzeichnis)
   --test-if-frame  Raw-CAT/IF-Frame-Test einschliessen (AI/FS/PB, standardmaessig
                     aus: keine Hamlib-API-Entsprechung, nur fuer Entwickler)
@@ -148,6 +149,7 @@ Contents of this archive
     Makefile.am                  Build configuration
     rgo_one_v6.c                 Backend implementation RGO ONE V6
     rgo_one_v1v5.c               Backend implementation RGO ONE V1-V5
+    rgo.h                        Declarations shared by both backends
     README.de.md                 Documentation (German)
     README.en.md                 Documentation (English)
   testscripte/
@@ -204,8 +206,8 @@ Verify:
 
   rigctl -l | grep -i rgo
   # Expected output:
-  # 43001  LZ2JR  RGO ONE V6     20261007.0  Stable  RIG_MODEL_RGOONE_V6
-  # 43002  LZ2JR  RGO ONE V1-V5  20261007.0  Stable  RIG_MODEL_RGOONE_V1V5
+  # 43001  LZ2JR  RGO ONE V6     20261222.0  Stable  RIG_MODEL_RGOONE_V6
+  # 43002  LZ2JR  RGO ONE V1-V5  20261222.0  Stable  RIG_MODEL_RGOONE_V1V5
 
 
 Option 2: Add files manually

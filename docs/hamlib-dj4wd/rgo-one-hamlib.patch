@@ -75,31 +75,29 @@ index 7c6d683fe..372805326 100644
  
 diff --git a/rigs/rgo/Makefile.am b/rigs/rgo/Makefile.am
 new file mode 100644
-index 000000000..0fe0b8c0b
+index 000000000..4fa5cb349
 --- /dev/null
 +++ b/rigs/rgo/Makefile.am
-@@ -0,0 +1,7 @@
-+RGOSRC = rgo_one_v6.c rgo_one_v1v5.c
+@@ -0,0 +1,5 @@
++RGOSRC = rgo_one_v6.c rgo_one_v1v5.c rgo.h
 +
 +noinst_LTLIBRARIES = libhamlib-rgo.la
 +libhamlib_rgo_la_SOURCES = $(RGOSRC)
 +libhamlib_rgo_la_CFLAGS = $(AM_CFLAGS) -I$(top_srcdir)/rigs/kenwood
-+
-+EXTRA_DIST = Android.mk
 diff --git a/rigs/rgo/README.de.md b/rigs/rgo/README.de.md
 new file mode 100644
-index 000000000..531eebbf8
+index 000000000..6b89f8460
 --- /dev/null
 +++ b/rigs/rgo/README.de.md
-@@ -0,0 +1,714 @@
+@@ -0,0 +1,740 @@
 +# Hamlib Backend: RGO ONE
 +
 +**Hersteller:** LZ2JR
 +
 +| Modell | Model-ID | Status | Backend-Version |
 +|---|---|---|---|
-+| RGO ONE V6 | 43001 (`RIG_MODEL_RGOONE_V6`) | RIG_STATUS_BETA | 20261007.0 |
-+| RGO ONE V1-V5 | 43002 (`RIG_MODEL_RGOONE_V1V5`) | RIG_STATUS_BETA | 20261007.0 |
++| RGO ONE V6 | 43001 (`RIG_MODEL_RGOONE_V6`) | RIG_STATUS_BETA | 20261222.0 |
++| RGO ONE V1-V5 | 43002 (`RIG_MODEL_RGOONE_V1V5`) | RIG_STATUS_BETA | 20261222.0 |
 +
 +## Beschreibung
 +
@@ -111,7 +109,7 @@ index 000000000..531eebbf8
 +Funktionen aus `rigs/kenwood/` und ergaenzt eigene Implementierungen fuer RGO-spezifische
 +Abweichungen.
 +
-+CAT-Referenz: `RGO_ONE_V6_CAT_Manual1.03.pdf` (liegt in diesem Verzeichnis).
++CAT-Referenz: `RGO_ONE_V6_CAT_Manual1.05.pdf` (vom Hersteller, nicht im Paket).
 +
 +### RGO ONE V1-V5 (Modell 43002)
 +
@@ -122,6 +120,8 @@ index 000000000..531eebbf8
 +
 +**Hinweis:** Dieses Backend wurde vom Autor nicht gegen echte V1-V5-Hardware getestet.
 +Es basiert auf der verifizierten Befehlsliste von Don WB8YQJ (Firmware 2.51a, Januar 2024).
++Version 20261007.0 wurde von einem Nutzer an einem V4 mit Firmware 2.51a erfolgreich getestet.
++Version 20261222.0 ist auf V1-V5-Hardware noch nicht getestet.
 +
 +Wichtigste Unterschiede zum V6:
 +- `ID;` gibt `ID020` zurueck (wie TS-480SAT, nicht `ID006`)
@@ -167,7 +167,8 @@ index 000000000..531eebbf8
 +| Pegel (RF, AGC, NB, NL, PA, RA, MG, ML, PC, VD, VG, SD, PL) | Hardware getestet |
 +| Meter (S-Meter SM, SWR, ALC, COMP, RF-Power) | Hardware getestet |
 +| CW-Keyer (KY, KS) | Hardware getestet |
-+| Split (FR/FT) | Hardware getestet |
++| Split (FR/FT) | Hardware getestet (FW 1.11, auch mit CW, CW-Speicher und PTT) |
++| ZF-Filterbreite (BW) | Hardware getestet (FW 1.11) |
 +| Band-Ops (BD/BU, inkl. Frequenzverifizierung) | Hardware getestet |
 +| Tastensperre (LK) | Hardware getestet |
 +| AI (Auto-Info), FS (Feinabstimmung), PB (Speicherkanal) | Hardware getestet via Raw-CAT |
@@ -188,8 +189,8 @@ index 000000000..531eebbf8
 +| **BU** | Band hoch | `kenwood_vfo_op(BAND_UP)` | Ja, mit Freq-Pruefung |
 +| **FA** | VFO A Frequenz (11 Stellen, Hz) | `kenwood_set_freq` / `kenwood_get_freq` | Ja |
 +| **FB** | VFO B Frequenz (11 Stellen, Hz) | `kenwood_set_freq` / `kenwood_get_freq` | Ja |
-+| **FR** | RX VFO (0=A, 1=B) | `kenwood_set_vfo` / `kenwood_get_vfo_if` | Ja |
-+| **FT** | TX VFO (0=A, 1=B) | `kenwood_set_split_vfo` / `kenwood_get_split_vfo_if` | Ja |
++| **FR** | RX VFO (0=A, 1=B) | `rgo_one_set_vfo` / `rgo_one_get_vfo` | Ja |
++| **FT** | TX VFO (0=A, 1=B) | `rgo_one_set_split_vfo` / `rgo_one_get_split_vfo` | Ja |
 +| **GT** | AGC (000=off, 001=fast, 002=slow) | `rgo_one_set_level` / `rgo_one_get_level` | Ja |
 +| **FW** | Firmware-Version (z.B. FW0108 = v1.08) | `rgo_one_get_info` | Ja (FW 1.08+) |
 +| **ID** | Radio-ID (006 = RGO ONE V6, kurzes Format seit FW 1.08) | `rgo_one_open` (Verifikation), `rgo_one_get_info` | Ja |
@@ -201,7 +202,8 @@ index 000000000..531eebbf8
 +| **KS** | Keyer-Speed (005-045 WPM) | `kenwood_set_level` / `kenwood_get_level` | Ja, level_gran angepasst |
 +| **KY** | CW-Text senden (24 Zeichen) | `kenwood_send_morse` / `rig_wait_morse` | Ja |
 +| **LK** | Tastensperre (P1=0/1, P2=0 immer) | `rgo_one_set_func` / `rgo_one_get_func` | Ja, P2=0 fix |
-+| **MD** | Betriebsart (1=LSB..7=CW-R) | `kenwood_set_mode` / `kenwood_get_mode` | Ja |
++| **MD** | Betriebsart (1=LSB..7=CW-R) | `rgo_one_set_mode` / `rgo_one_get_mode` | Ja |
++| **BW** | ZF-Filter an/aus und Breite (FW 1.11) | `rgo_one_set_mode` / `rgo_one_get_mode` | Ja |
 +| **MG** | Mikrofon-Gain (000-010) | `kenwood_set_level` / `kenwood_get_level` | Ja, micgain_max=10 |
 +| **ML** | TX Monitor Level (000-010) | `rgo_one_set_level` / `rgo_one_get_level` | Ja, Skalierung /10 |
 +| **NB** | Noise Blanker ein/aus | `kenwood_set_func` / `kenwood_get_func` | Ja |
@@ -243,7 +245,7 @@ index 000000000..531eebbf8
 +| [29] | Betriebsart: 1=LSB, 2=USB, 3=CW, 4=FM, 5=AM, 6=FSK, 7=CW-R | `kenwood_get_mode` |
 +| [30] | VFO-Funktion | `kenwood_get_vfo_if`, `kenwood_get_split_vfo_if` |
 +| [31] | Scan ein/aus | Nicht von Hamlib genutzt |
-+| [32] | Split | `kenwood_get_split_vfo_if` |
++| [32] | Split | `rgo_one_get_split_vfo` |
 +| [33] | Ton-Typ | Nicht von Hamlib genutzt |
 +| [34..35] | Ton-Nummer (2 Stellen) | `kenwood_get_ctcss_tone` |
 +| [36] | Abschlussleerzeichen | (Fuell-Byte) |
@@ -314,21 +316,22 @@ index 000000000..531eebbf8
 +| **VD (VOX Delay)** | Unter FW 1.10 werden auch Werte unter 500 ms angenommen und zurueckgelesen (gemessen: `VD0000`, `VD0100`). Ob die Hardware sie umsetzt, ist per CAT nicht pruefbar. Das Test-Script prueft 500 ms (`val.i=5`, `VD0500`) und 1200 ms. |
 +| **SD (Break-in Delay)** | Aeltere Firmware-Versionen koennen den Maximalwert auf unter 1200ms begrenzen. |
 +| **SM (S-Meter)** | Kenwood-Funktion fuer unbekannte Modelle sendet nur `SM;` statt `SM0;`. Deshalb eigene Implementierung notwendig. |
-+| **Passband / Filterbreite (FLT-Taste "NAR")** | Das Geraet meldet per CAT keine Filterbreite (`MD;` liefert nur den Mode). Die von `rigctl m` angezeigte Breite ist ein von Hamlib angenommener Normalwert (CW 200 Hz, SSB 2700 Hz) bzw. der zuletzt gesetzte Wert aus dem Hamlib-Cache -- kein Hardwarewert. Die FLT-Taste (Anzeige "NAR", variabler Filter) ist per CAT weder setz- noch lesbar. |
++| **ZF-Filterbreite (BW)** | Ab **FW 1.11** liest und setzt das Backend die echte Filterbreite. Das Geraet rundet auf feste Stufen (240, 360, 540, 640, 800, 1000, 1200, 1400, 1660, 2040 Hz; gemessen) und schaltet den Filter darueber aus; `M CW 500` ergibt also 540 Hz. Breite 0 schaltet den Filter aus (nur Roofing-Filter), Breite -1 laesst ihn unveraendert. Bis FW 1.10 meldet das Geraet keine Breite: die angezeigte ist dann nur ein Hamlib-Normalwert bzw. der zuletzt gesetzte Wert. |
++| **Split und CW-Tastung (FR/FT)** | Split funktioniert ab **FW 1.11**; bis FW 1.10 sind FR und FT gekoppelt. `send_morse` und `send_voice_mem` senden im Split nur, wenn RX- **und** TX-VFO nachweislich in CW/CW-R stehen. Das Backend schaltet dafuer kurz auf den TX-VFO um und zurueck, nur bei ruhendem Sender. Bei langen CW-Texten im Split wartet es zwischen den Textstuecken auf das Ende der Aussendung (hoechstens 60 s); andere Hamlib-Befehle, auch PTT aus, warten so lange mit. Dadurch entstehen Pausen zwischen den Textstuecken (je 20 Zeichen; gemessen 2,2 s bei 20 WpM, 3,9 s bei 10 WpM). **PTT aus bricht einen laufenden CW-Text nicht ab** (gemessen: noch 13,5 s Aussendung); dafuer `stop_morse` verwenden (Sender danach innerhalb von etwa 1 s aus). |
 +| **TX (PTT)** | `TX;` ohne P1 wird vom Geraet abgewiesen. P1 ist Pflicht. Dokumentiert sind nur TX0 (Mic/Normal) und TX2 (Tune). `RIG_PTT_ON_DATA` wird auf TX0 gemappt -- TX1 ist im CAT-Manual nicht dokumentiert. Das Mapping auf TX0 bietet maximale Kompatibilitaet mit Logging- und Digitalmodus-Software (WSJT-X, fldigi). |
 +| **RIT/XIT** | RU/RD P1 ist in 10Hz-Schritten (Werte 00000-00500 = 0-5000Hz). Hamlib RIT-Wert in Hz wird durch 10 geteilt. |
 +| **Menüpunkt 33 (RTS als PTT)** | Wenn Menüpunkt 33 auf RTS=ON steht, geht das Gerät beim Verbindungsaufbau sofort auf Senden: Linux setzt RTS beim Öffnen des seriellen Ports automatisch auf HIGH, und der RGO ONE interpretiert das als PTT. **Menüpunkt 33 muss auf OFF stehen**, wenn CAT (rigctld) verwendet wird. |
-+| **MW — Speicherkanal löschen (delete_channel)** | `MW P1=0, FREQ=0` funktioniert ab **FW 1.10** (an Hardware verifiziert, 2026-10-07); FW 1.09 verwarf den Befehl mit `?`. Das Backend liest jeden geschriebenen oder gelöschten Slot per `MR` zurück. Im Memory-Modus ignoriert die Firmware `MW` ohne Antwort; das Backend meldet dann `-RIG_ERJCTED` (TRX vorher per M/V-Taste in den VFO-Modus schalten). Hamlib 4.7.1 ruft `delete_channel` selbst nirgends auf, die Funktion ist nur über die Backend-Capabilities erreichbar. |
++| **MW — Speicherkanal löschen (delete_channel)** | `MW P1=0, FREQ=0` funktioniert ab **FW 1.10** (an Hardware verifiziert, 2026-10-07); FW 1.09 verwarf den Befehl mit `?`. Das Backend liest jeden geschriebenen oder gelöschten Slot per `MR` zurück. Im Memory-Modus ignoriert die Firmware `MW` ohne Antwort; das Backend meldet dann `-RIG_ERJCTED` (TRX vorher in den VFO-Modus schalten: M/V-Taste, ab FW 1.11 auch `V VFOA`). Hamlib 4.7.1 ruft `delete_channel` selbst nirgends auf, die Funktion ist nur über die Backend-Capabilities erreichbar. |
 +| **PTT via RTS unter Windows** | Der Windows-CDC-ACM-Treiber `usbser.sys` sendet den USB-Steuerbefehl `SET_CONTROL_LINE_STATE` nur dann an das Gerät, wenn sich DTR ändert -- reine RTS-Änderungen werden vom Treiber stillschweigend ignoriert. Die Firmware empfängt die RTS-Zustandsänderung damit nie. Dieser seit 2008 bekannte Treiberfehler wurde von Microsoft nie behoben. **Workaround (im Backend implementiert):** Nach jeder RTS-Änderung wird DTR einmalig unverändert zurückgeschrieben (`post_set_rts`-Callback). Das erzwingt den `SET_CONTROL_LINE_STATE`-Request, der dann den aktuellen RTS-Zustand mitliefert. Der Workaround ist ausschliesslich unter Windows compiliert (`#if defined(WIN32)`); unter Linux und macOS ist er nicht aktiv, da deren CDC-ACM-Treiber RTS korrekt weiterleiten. Betrifft nur PTT via RTS (`--ptt-type RTS`); CAT-PTT (`TX0`/`RX`) ist auf allen Plattformen uneingeschraenkt nutzbar. |
 +
 +## Test-Script
 +
-+Das automatisierte Test-Script `test-dev/test_rgo_one.py` startet rigctld
++Das automatisierte Test-Script `testscripte/test_rgo_one.py` startet rigctld
 +automatisch (falls nicht bereits laufend), testet alle CAT-Befehle mit
 +Set-und-Verify-Semantik und gibt eine Zusammenfassung aus.
 +
 +```bash
-+cd rigs/rgo/test-dev
++cd testscripte
 +
 +# Standard-Test (kein PTT, kein Tuner)
 +python3 test_rgo_one.py -r /dev/ttyACM0 -s 9600
@@ -395,7 +398,31 @@ index 000000000..531eebbf8
 +
 +## Aenderungsprotokoll
 +
-+### Version 20261007.0 (aktuell)
++### Version 20261222.0 (aktuell)
++
++Unterstuetzung fuer **Firmware 1.11** (nur V6; aeltere Firmware verhaelt sich wie bisher):
++
++- **ZF-Filterbreite (`BW`)** in `set_mode`/`get_mode`.
++- **Split (`FR`/`FT`)**: eigene Funktionen fuer VFO und Split statt der
++  Kenwood-Funktionen, alle Kombinationen inkl. RX=B/TX=A, mit Rueckmeldung vom Geraet.
++- **Sicherheitsnetze fuer Split erweitert:** `MD;` meldet nur den Mode des
++  RX-VFO. `send_morse` und `send_voice_mem` pruefen im Split deshalb auch den
++  Mode des TX-VFO und lehnen im Zweifel ab. Mode-Befehle und TUNE fuer den
++  nicht aktiven VFO werden abgelehnt.
++- Der Memory-Modus laesst sich ab FW 1.11 per VFO-Wahl (`V VFOA`) verlassen.
++- **`stop_morse` (neu):** bricht einen laufenden CW-Text ab (leerer `KY`-Block).
++  Die Pruefung vor CW im Split wartet jetzt, bis der vorige Text sicher zu Ende
++  ist (Wortpausen zaehlen nicht als Ende), und nie laenger als 60 s.
++- **RIT lesen korrigiert** (beide Modelle): der ausgelesene Wert war nicht sauber
++  begrenzt und konnte dadurch falsch sein.
++- **Meter lesen** (V6): eine Antwort zum falschen Messwert wird jetzt abgelehnt.
++  FW 1.11 ignoriert die Anwahl des COMP-Meters (`RM3`); `COMP_METER` meldet
++  deshalb einen Fehler statt wie bisher den Wert des zuvor gewaehlten Meters.
++- **Aufgeraeumt:** gemeinsame Funktionen und TX-Bereiche beider Backends liegen nur
++  noch einmal vor (neue Datei `rgo.h`), toter Code und veraltete Kommentare entfernt.
++- **`.version`** auf `20261222.0` (beide Modelle).
++
++### Version 20261007.0
 +
 +- **Sicherheitsnetze gehaertet:** Die Guards (Mode-Readback in `set_mode`,
 +  Pre-TX-Check in `set_ptt`, `send_morse`, V6 auch `send_voice_mem`) lesen den
@@ -787,13 +814,10 @@ index 000000000..531eebbf8
 +|---|---|
 +| `rgo_one_v6.c` | Backend-Implementierung -- RGO ONE V6 |
 +| `rgo_one_v1v5.c` | Backend-Implementierung -- RGO ONE V1-V5 |
++| `rgo.h` | Gemeinsame Deklarationen und TX-Bereiche beider Backends |
 +| `Makefile.am` | Build-Konfiguration |
-+| `RGO_ONE_V6_CAT_Manual1.03.pdf` | Offizielle CAT-Referenz v1.03 |
-+| `test-dev/test_rgo_one.py` | Automatisiertes Test-Script (Set+Verify alle CAT-Befehle) |
-+| `test-dev/run_rigctl.sh` | Hilfs-Script für rigctld starten/stoppen/Status |
-+| `test-dev/sync_from_release.sh` | Abgleich/Update der Quelldateien mit aktuellem Release-ZIP |
-+| `test-dev/create_release.sh` | Patch und Release-ZIPs neu erstellen |
-+| `test-dev/build_and_install.sh` | Hamlib kompilieren und systemweit installieren (Linux) |
++| `testscripte/test_rgo_one.py` | Automatisiertes Test-Script (Set+Verify alle CAT-Befehle) |
++| `testscripte/run_rigctl.sh` | Hilfs-Script für rigctld starten/stoppen/Status |
 +| `README.de.md` | Diese Datei (Deutsch) |
 +| `README.en.md` | Diese Datei (Englisch) |
 +
@@ -808,18 +832,18 @@ index 000000000..531eebbf8
 +| `include/hamlib/riglist.h` | Modell-IDs RGO ONE V6 (43001) und V1-V5 (43002) |
 diff --git a/rigs/rgo/README.en.md b/rigs/rgo/README.en.md
 new file mode 100644
-index 000000000..e8d3077d5
+index 000000000..928780ef0
 --- /dev/null
 +++ b/rigs/rgo/README.en.md
-@@ -0,0 +1,711 @@
+@@ -0,0 +1,737 @@
 +# Hamlib Backend: RGO ONE
 +
 +**Manufacturer:** LZ2JR
 +
 +| Model | Model ID | Status | Backend version |
 +|---|---|---|---|
-+| RGO ONE V6 | 43001 (`RIG_MODEL_RGOONE_V6`) | RIG_STATUS_BETA | 20261007.0 |
-+| RGO ONE V1-V5 | 43002 (`RIG_MODEL_RGOONE_V1V5`) | RIG_STATUS_BETA | 20261007.0 |
++| RGO ONE V6 | 43001 (`RIG_MODEL_RGOONE_V6`) | RIG_STATUS_BETA | 20261222.0 |
++| RGO ONE V1-V5 | 43002 (`RIG_MODEL_RGOONE_V1V5`) | RIG_STATUS_BETA | 20261222.0 |
 +
 +## Description
 +
@@ -831,7 +855,7 @@ index 000000000..e8d3077d5
 +`rigs/kenwood/` and adds custom implementations wherever the RGO ONE V6 deviates from
 +TS-480 behaviour.
 +
-+CAT reference: `RGO_ONE_V6_CAT_Manual1.03.pdf` (located in this directory).
++CAT reference: `RGO_ONE_V6_CAT_Manual1.05.pdf` (from the manufacturer, not included).
 +
 +### RGO ONE V1-V5 (model 43002)
 +
@@ -843,6 +867,8 @@ index 000000000..e8d3077d5
 +
 +**Note:** This backend has not been tested against real V1-V5 hardware by the author.
 +It is based on the verified command list from Don WB8YQJ (firmware 2.51a, January 2024).
++Version 20261007.0 was tested successfully by a user on a V4 with firmware 2.51a.
++Version 20261222.0 has not yet been tested on V1-V5 hardware.
 +
 +Key differences from V6:
 +- `ID;` returns `ID020` (same as TS-480SAT, not `ID006`)
@@ -888,7 +914,8 @@ index 000000000..e8d3077d5
 +| Levels (RF, AGC, NB, NL, PA, RA, MG, ML, PC, VD, VG, SD, PL) | Hardware tested |
 +| Meters (S-meter SM, SWR, ALC, COMP, RF power) | Hardware tested |
 +| CW keyer (KY, KS) | Hardware tested |
-+| Split VFO (FR/FT) | Hardware tested |
++| Split VFO (FR/FT) | Hardware tested (FW 1.11, including CW, CW memory and PTT) |
++| IF filter width (BW) | Hardware tested (FW 1.11) |
 +| Band ops (BD/BU, incl. frequency verification) | Hardware tested |
 +| Key lock (LK) | Hardware tested |
 +| AI (auto-info), FS (fine tuning), PB (memory playback) | Hardware tested via raw CAT |
@@ -909,8 +936,8 @@ index 000000000..e8d3077d5
 +| **BU** | Band up | `kenwood_vfo_op(BAND_UP)` | Yes, with frequency verification |
 +| **FA** | VFO A frequency (11 digits, Hz) | `kenwood_set_freq` / `kenwood_get_freq` | Yes |
 +| **FB** | VFO B frequency (11 digits, Hz) | `kenwood_set_freq` / `kenwood_get_freq` | Yes |
-+| **FR** | RX VFO (0=A, 1=B) | `kenwood_set_vfo` / `kenwood_get_vfo_if` | Yes |
-+| **FT** | TX VFO (0=A, 1=B) | `kenwood_set_split_vfo` / `kenwood_get_split_vfo_if` | Yes |
++| **FR** | RX VFO (0=A, 1=B) | `rgo_one_set_vfo` / `rgo_one_get_vfo` | Yes |
++| **FT** | TX VFO (0=A, 1=B) | `rgo_one_set_split_vfo` / `rgo_one_get_split_vfo` | Yes |
 +| **GT** | AGC (000=off, 001=fast, 002=slow) | `rgo_one_set_level` / `rgo_one_get_level` | Yes |
 +| **FW** | Firmware version (e.g. FW0108 = v1.08) | `rgo_one_get_info` | Yes (FW 1.08+) |
 +| **ID** | Radio ID (006 = RGO ONE V6, short format since FW 1.08) | `rgo_one_open` (verification), `rgo_one_get_info` | Yes |
@@ -922,7 +949,8 @@ index 000000000..e8d3077d5
 +| **KS** | Keyer speed (005-045 WPM) | `kenwood_set_level` / `kenwood_get_level` | Yes, level_gran adjusted |
 +| **KY** | Send CW text (24 characters) | `kenwood_send_morse` / `rig_wait_morse` | Yes |
 +| **LK** | Key lock (P1=0/1, P2=0 always) | `rgo_one_set_func` / `rgo_one_get_func` | Yes, P2=0 fix |
-+| **MD** | Operating mode (1=LSB..7=CW-R) | `kenwood_set_mode` / `kenwood_get_mode` | Yes |
++| **MD** | Operating mode (1=LSB..7=CW-R) | `rgo_one_set_mode` / `rgo_one_get_mode` | Yes |
++| **BW** | IF filter on/off and width (FW 1.11) | `rgo_one_set_mode` / `rgo_one_get_mode` | Yes |
 +| **MG** | Microphone gain (000-010) | `kenwood_set_level` / `kenwood_get_level` | Yes, micgain_max=10 |
 +| **ML** | TX monitor level (000-010) | `rgo_one_set_level` / `rgo_one_get_level` | Yes, scaling /10 |
 +| **NB** | Noise blanker on/off | `kenwood_set_func` / `kenwood_get_func` | Yes |
@@ -964,7 +992,7 @@ index 000000000..e8d3077d5
 +| [29] | Mode: 1=LSB, 2=USB, 3=CW, 4=FM, 5=AM, 6=FSK, 7=CW-R | `kenwood_get_mode` |
 +| [30] | VFO function | `kenwood_get_vfo_if`, `kenwood_get_split_vfo_if` |
 +| [31] | Scan on/off | Not used by Hamlib |
-+| [32] | Split | `kenwood_get_split_vfo_if` |
++| [32] | Split | `rgo_one_get_split_vfo` |
 +| [33] | Tone type | Not used by Hamlib |
 +| [34..35] | Tone number (2 digits) | `kenwood_get_ctcss_tone` |
 +| [36] | Trailing space | (padding) |
@@ -1033,21 +1061,22 @@ index 000000000..e8d3077d5
 +| **VD (VOX delay)** | Under FW 1.10 values below 500 ms are also accepted and read back (measured: `VD0000`, `VD0100`). Whether the hardware applies them cannot be checked via CAT. The test script checks 500 ms (`val.i=5`, `VD0500`) and 1200 ms. |
 +| **SD (break-in delay)** | Older firmware versions may cap the maximum value below 1200ms. |
 +| **SM (S-meter)** | The Kenwood function for unknown models sends bare `SM;` instead of `SM0;`. A custom implementation is therefore required. |
-+| **Passband / filter width (FLT key "NAR")** | The rig reports no filter width via CAT (`MD;` returns the mode only). The width shown by `rigctl m` is a nominal value assumed by Hamlib (CW 200 Hz, SSB 2700 Hz) or the last value set, held in the Hamlib cache -- not a hardware value. The FLT key (display "NAR", variable filter) can neither be set nor read via CAT. |
++| **IF filter width (BW)** | From **FW 1.11** the backend reads and sets the real filter width. The rig rounds to fixed steps (240, 360, 540, 640, 800, 1000, 1200, 1400, 1660, 2040 Hz; measured) and switches the filter off above that, so `M CW 500` gives 540 Hz. Width 0 switches the filter off (roofing filter only), width -1 leaves it unchanged. Up to FW 1.10 the rig reports no width: the one shown is only a Hamlib nominal value or the last value set. |
++| **Split and CW keying (FR/FT)** | Split works from **FW 1.11**; up to FW 1.10 FR and FT are coupled. In split, `send_morse` and `send_voice_mem` only transmit if both the RX **and** the TX VFO are confirmed to be in CW/CW-R. To check, the backend briefly switches to the TX VFO and back, only while the rig is not transmitting. With long CW texts in split it waits for the transmission to end between text parts (60 s at most); other Hamlib commands, including PTT off, wait as well. This causes pauses between the text parts (20 characters each; measured 2.2 s at 20 WPM, 3.9 s at 10 WPM). **PTT off does not abort a CW text in progress** (measured: 13.5 s of further transmission); use `stop_morse` instead (transmitter off within about 1 s). |
 +| **TX (PTT)** | Bare `TX;` without P1 is rejected by the rig. P1 is mandatory. Only TX0 (mic/normal) and TX2 (tune) are documented in the CAT manual. `RIG_PTT_ON_DATA` is mapped to TX0 -- TX1 is not documented. Mapping to TX0 provides maximum compatibility with logging and digital mode software (WSJT-X, fldigi). |
 +| **RIT/XIT** | RU/RD P1 is in 10Hz steps (values 00000-00500 = 0-5000Hz). Hamlib RIT value in Hz is divided by 10. |
 +| **Menu item 33 (RTS as PTT)** | If menu item 33 is set to RTS=ON, the rig goes to transmit immediately on connect: Linux asserts RTS HIGH when opening the serial port, and the RGO ONE interprets this as PTT. **Menu item 33 must be set to OFF** when using CAT (rigctld). |
-+| **MW — delete memory channel (delete_channel)** | `MW P1=0, FREQ=0` works from **FW 1.10** (verified on hardware, 2026-10-07); FW 1.09 rejected it with `?`. The backend reads every written or deleted slot back via `MR`. In memory mode the firmware ignores `MW` without answer; the backend then returns `-RIG_ERJCTED` (switch the rig to VFO mode with the M/V button first). Hamlib 4.7.1 itself never calls `delete_channel`; it is only reachable through the backend capabilities. |
++| **MW — delete memory channel (delete_channel)** | `MW P1=0, FREQ=0` works from **FW 1.10** (verified on hardware, 2026-10-07); FW 1.09 rejected it with `?`. The backend reads every written or deleted slot back via `MR`. In memory mode the firmware ignores `MW` without answer; the backend then returns `-RIG_ERJCTED` (switch the rig to VFO mode first: M/V button, from FW 1.11 also `V VFOA`). Hamlib 4.7.1 itself never calls `delete_channel`; it is only reachable through the backend capabilities. |
 +| **PTT via RTS on Windows** | The Windows CDC ACM driver `usbser.sys` only sends the USB control request `SET_CONTROL_LINE_STATE` to the device when DTR changes — pure RTS-only changes are silently discarded by the driver. The firmware therefore never receives the RTS state change. This driver bug has been known since 2008 and has never been fixed by Microsoft. **Workaround (implemented in the backend):** After every RTS change, DTR is written back once with its current value unchanged (`post_set_rts` callback). This forces a `SET_CONTROL_LINE_STATE` request carrying the updated RTS state. The workaround is compiled in only on Windows (`#if defined(WIN32)`); it is not active on Linux or macOS, where the CDC ACM driver forwards RTS changes correctly. Affects only PTT via RTS (`--ptt-type RTS`); CAT PTT (`TX0`/`RX`) works without restriction on all platforms. |
 +
 +## Test script
 +
-+The automated test script `test-dev/test_rgo_one.py` starts rigctld automatically
++The automated test script `testscripte/test_rgo_one.py` starts rigctld automatically
 +(if not already running), tests all CAT commands with set-and-verify semantics,
 +and prints a summary.
 +
 +```bash
-+cd rigs/rgo/test-dev
++cd testscripte
 +
 +# Standard test (no PTT, no tuner)
 +python3 test_rgo_one.py -r /dev/ttyACM0 -s 9600
@@ -1114,7 +1143,31 @@ index 000000000..e8d3077d5
 +
 +## Changelog
 +
-+### Version 20261007.0 (current)
++### Version 20261222.0 (current)
++
++Support for **firmware 1.11** (V6 only; older firmware behaves as before):
++
++- **IF filter width (`BW`)** in `set_mode`/`get_mode`.
++- **Split (`FR`/`FT`)**: own VFO and split functions instead of the Kenwood
++  ones, all combinations including RX=B/TX=A, read back from the rig.
++- **Safety nets extended for split:** `MD;` only reports the mode of the RX
++  VFO. In split, `send_morse` and `send_voice_mem` therefore also check the
++  mode of the TX VFO and refuse in case of doubt. Mode commands and TUNE for
++  the VFO that is not active are refused.
++- From FW 1.11 on, selecting a VFO (`V VFOA`) leaves memory mode.
++- **`stop_morse` (new):** aborts a CW text in progress (blank `KY` block). The
++  check before CW in split now waits until the previous text has really ended
++  (word gaps do not count as the end), and never longer than 60 s.
++- **RIT read fixed** (both models): the value was not terminated properly and could
++  be wrong.
++- **Meter read** (V6): an answer for a different meter is now rejected.
++  FW 1.11 ignores the selection of the COMP meter (`RM3`), so `COMP_METER` now
++  returns an error instead of the value of the previously selected meter.
++- **Cleanup:** functions and TX ranges used by both backends exist only once (new
++  file `rgo.h`), dead code and outdated comments removed.
++- **`.version`** set to `20261222.0` (both models).
++
++### Version 20261007.0
 +
 +- **Safety nets hardened:** The guards (mode readback in `set_mode`, pre-TX
 +  check in `set_ptt`, `send_morse`, V6 also `send_voice_mem`) now read the
@@ -1504,13 +1557,10 @@ index 000000000..e8d3077d5
 +|---|---|
 +| `rgo_one_v6.c` | Backend implementation — RGO ONE V6 |
 +| `rgo_one_v1v5.c` | Backend implementation — RGO ONE V1-V5 |
++| `rgo.h` | Declarations and TX ranges shared by both backends |
 +| `Makefile.am` | Build configuration |
-+| `RGO_ONE_V6_CAT_Manual1.03.pdf` | Official CAT reference v1.03 |
-+| `test-dev/test_rgo_one.py` | Automated test script (set+verify all CAT commands) |
-+| `test-dev/run_rigctl.sh` | Helper script to start/stop/status rigctld |
-+| `test-dev/sync_from_release.sh` | Compare/update source files from the current release ZIP |
-+| `test-dev/create_release.sh` | Rebuild patch and release ZIPs |
-+| `test-dev/build_and_install.sh` | Compile and install Hamlib system-wide (Linux) |
++| `testscripte/test_rgo_one.py` | Automated test script (set+verify all CAT commands) |
++| `testscripte/run_rigctl.sh` | Helper script to start/stop/status rigctld |
 +| `README.de.md` | This file (German) |
 +| `README.en.md` | This file (English) |
 +
@@ -1523,12 +1573,80 @@ index 000000000..e8d3077d5
 +| `include/hamlib/rig.h` | post_set_rts callback (Windows PTT fix) |
 +| `src/rig.c` | post_set_rts call in rig_set_ptt() |
 +| `include/hamlib/riglist.h` | Model IDs RGO ONE V6 (43001) and V1-V5 (43002) |
+diff --git a/rigs/rgo/rgo.h b/rigs/rgo/rgo.h
+new file mode 100644
+index 000000000..581febb73
+--- /dev/null
++++ b/rigs/rgo/rgo.h
+@@ -0,0 +1,62 @@
++/*
++ *  Hamlib RGO backend - definitions shared by both RGO ONE backends
++ *  Copyright (c) 2026 by Joerg DJ4WD
++ *
++ *
++ *   This library is free software; you can redistribute it and/or
++ *   modify it under the terms of the GNU Lesser General Public
++ *   License as published by the Free Software Foundation; either
++ *   version 2.1 of the License, or (at your option) any later version.
++ *
++ *   This library is distributed in the hope that it will be useful,
++ *   but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ *   Lesser General Public License for more details.
++ *
++ *   You should have received a copy of the GNU Lesser General Public
++ *   License along with this library; if not, write to the Free Software
++ *   Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
++ *
++ */
++
++#ifndef _RGO_H
++#define _RGO_H 1
++
++#include "hamlib/rig.h"
++
++extern struct rig_caps rgo_one_v1v5_caps;
++
++#define RGOONE_ALL_MODES (RIG_MODE_LSB|RIG_MODE_USB|RIG_MODE_CW|RIG_MODE_CWR|RIG_MODE_AM|RIG_MODE_FM|RIG_MODE_RTTY)
++#define RGOONE_OTHER_TX_MODES (RIG_MODE_CW|RIG_MODE_CWR|RIG_MODE_LSB|RIG_MODE_USB|RIG_MODE_FM|RIG_MODE_RTTY)
++#define RGOONE_AM_TX_MODES RIG_MODE_AM
++#define RGOONE_VFO (RIG_VFO_A|RIG_VFO_B)
++
++/* One amateur band (limits in kHz): 50 W, 12.5 W in AM */
++#define RGOONE_TX_BAND(lo, hi) \
++    {kHz(lo), kHz(hi), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO}, \
++    {kHz(lo), kHz(hi), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO}
++
++/* The TX ranges are the same for all versions and both ITU region lists */
++#define RGOONE_TX_RANGES \
++    RGOONE_TX_BAND(1800, 2000), \
++    RGOONE_TX_BAND(3500, 4000), \
++    RGOONE_TX_BAND(7000, 7300), \
++    RGOONE_TX_BAND(10100, 10150), \
++    RGOONE_TX_BAND(14000, 14350), \
++    RGOONE_TX_BAND(18068, 18168), \
++    RGOONE_TX_BAND(21000, 21450), \
++    RGOONE_TX_BAND(24890, 24990), \
++    RGOONE_TX_BAND(28000, 29700)
++
++/* Used by both backends, implemented in rgo_one_v6.c */
++int rgo_one_read_live_mode(RIG *rig, rmode_t *mode);
++int rgo_one_verify_mode(RIG *rig, rmode_t mode);
++int rgo_one_check_cw_mode(RIG *rig);
++int rgo_one_set_ptt(RIG *rig, vfo_t vfo, ptt_t ptt);
++int rgo_one_get_rit(RIG *rig, vfo_t vfo, shortfreq_t *rit);
++int rgo_one_set_lock(RIG *rig, int status);
++int rgo_one_get_lock(RIG *rig, int *status);
++int rgo_one_set_agc(RIG *rig, value_t val);
++int rgo_one_get_agc(RIG *rig, value_t *val);
++
++#endif /* _RGO_H */
 diff --git a/rigs/rgo/rgo_one_v1v5.c b/rigs/rgo/rgo_one_v1v5.c
 new file mode 100644
-index 000000000..7650812ff
+index 000000000..48de63a95
 --- /dev/null
 +++ b/rigs/rgo/rgo_one_v1v5.c
-@@ -0,0 +1,752 @@
+@@ -0,0 +1,433 @@
 +/*
 + *  Hamlib RGO backend - RGO ONE V1-V5 description
 + *  Copyright (c) 2026 by Joerg DJ4WD
@@ -1568,27 +1686,19 @@ index 000000000..7650812ff
 + * ID detection: ID response is NOT used for strict model matching.
 + * Sub-versions of V1-V5 may return different values; any ID is accepted.
 + *
-+ * Testing: backend untested against real V1-V5 hardware by the author.
++ * Testing: 20261007.0 was tested by a user on a V4 (fw2.51a) without problems;
++ * 20261222.0 has not been tested on V1-V5 hardware yet. The author has no such rig.
 + * Based on verified command list from Don WB8YQJ (fw2.51a).
 + */
 +
-+#include <stdio.h>
-+#include <stdlib.h>
 +#include <string.h>
 +
 +#include "hamlib/rig.h"
-+#include "cal.h"
 +#include "idx_builtin.h"
-+#include "iofunc.h"
 +#include "misc.h"
-+#include "register.h"
-+#include "serial.h"
 +#include "kenwood.h"
++#include "rgo.h"
 +
-+#define RGOONE_V1V5_ALL_MODES (RIG_MODE_LSB|RIG_MODE_USB|RIG_MODE_CW|RIG_MODE_CWR|RIG_MODE_AM|RIG_MODE_FM|RIG_MODE_RTTY)
-+#define RGOONE_V1V5_OTHER_TX_MODES (RIG_MODE_CW|RIG_MODE_CWR|RIG_MODE_LSB|RIG_MODE_USB|RIG_MODE_FM|RIG_MODE_RTTY)
-+#define RGOONE_V1V5_AM_TX_MODES RIG_MODE_AM
-+#define RGOONE_V1V5_VFO (RIG_VFO_A|RIG_VFO_B)
 +
 +/*
 + * Confirmed levels (fw2.51a):
@@ -1619,19 +1729,9 @@ index 000000000..7650812ff
 + */
 +static int rgo_one_v1v5_set_func(RIG *rig, vfo_t vfo, setting_t func, int status)
 +{
-+    char buf[20];
++    if (func == RIG_FUNC_LOCK) { return rgo_one_set_lock(rig, status); }
 +
-+    rig_debug(RIG_DEBUG_TRACE, "%s called\n", __func__);
-+
-+    switch (func)
-+    {
-+    case RIG_FUNC_LOCK:
-+        SNPRINTF(buf, sizeof(buf), "LK%c0", (status == 0) ? '0' : '1');
-+        RETURNFUNC2(kenwood_transaction(rig, buf, NULL, 0));
-+
-+    default:
-+        return kenwood_set_func(rig, vfo, func, status);
-+    }
++    return kenwood_set_func(rig, vfo, func, status);
 +}
 +
 +/*
@@ -1641,29 +1741,9 @@ index 000000000..7650812ff
 + */
 +static int rgo_one_v1v5_get_func(RIG *rig, vfo_t vfo, setting_t func, int *status)
 +{
-+    char buf[20];
-+    int retval;
++    if (func == RIG_FUNC_LOCK) { return rgo_one_get_lock(rig, status); }
 +
-+    ENTERFUNC;
-+
-+    switch (func)
-+    {
-+    case RIG_FUNC_LOCK:
-+        retval = kenwood_safe_transaction(rig, "LK", buf, sizeof(buf), 4);
-+
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        *status = buf[2] != '0';
-+        break;
-+
-+    default:
-+        RETURNFUNC(kenwood_get_func(rig, vfo, func, status));
-+    }
-+
-+    RETURNFUNC(RIG_OK);
++    return kenwood_get_func(rig, vfo, func, status);
 +}
 +
 +/*
@@ -1676,39 +1756,9 @@ index 000000000..7650812ff
 +static int rgo_one_v1v5_set_level(RIG *rig, vfo_t vfo, setting_t level,
 +                                  value_t val)
 +{
-+    char levelbuf[16];
-+    int kenwood_val;
++    if (level == RIG_LEVEL_AGC) { return rgo_one_set_agc(rig, val); }
 +
-+    rig_debug(RIG_DEBUG_TRACE, "%s called\n", __func__);
-+
-+    switch (level)
-+    {
-+    case RIG_LEVEL_AGC:
-+        switch (val.i)
-+        {
-+        case RIG_AGC_OFF:
-+            kenwood_val = 0;
-+            break;
-+
-+        case RIG_AGC_FAST:
-+            kenwood_val = 1;
-+            break;
-+
-+        case RIG_AGC_SLOW:
-+            kenwood_val = 2;
-+            break;
-+
-+        default:
-+            rig_debug(RIG_DEBUG_ERR, "%s: unsupported agc value", __func__);
-+            return -RIG_EINVAL;
-+        }
-+
-+        SNPRINTF(levelbuf, sizeof(levelbuf), "GT%03d", kenwood_val);
-+        return kenwood_transaction(rig, levelbuf, NULL, 0);
-+
-+    default:
-+        return kenwood_set_level(rig, vfo, level, val);
-+    }
++    return kenwood_set_level(rig, vfo, level, val);
 +}
 +
 +/*
@@ -1717,89 +1767,9 @@ index 000000000..7650812ff
 +static int rgo_one_v1v5_get_level(RIG *rig, vfo_t vfo, setting_t level,
 +                                  value_t *val)
 +{
-+    char ackbuf[50];
-+    size_t ack_len, ack_len_expected;
-+    int retval;
++    if (level == RIG_LEVEL_AGC) { return rgo_one_get_agc(rig, val); }
 +
-+    ENTERFUNC;
-+
-+    switch (level)
-+    {
-+    case RIG_LEVEL_AGC:
-+        retval = kenwood_transaction(rig, "GT", ackbuf, sizeof(ackbuf));
-+        ack_len_expected = 5;
-+
-+        if (RIG_OK != retval)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        ack_len = strlen(ackbuf);
-+
-+        if (ack_len != ack_len_expected)
-+        {
-+            RETURNFUNC(-RIG_EPROTO);
-+        }
-+
-+        switch (ackbuf[ack_len_expected - 1])
-+        {
-+        case '0':
-+            val->i = RIG_AGC_OFF;
-+            break;
-+
-+        case '1':
-+            val->i = RIG_AGC_FAST;
-+            break;
-+
-+        case '2':
-+            val->i = RIG_AGC_SLOW;
-+            break;
-+
-+        default:
-+            RETURNFUNC(-RIG_EPROTO);
-+        }
-+
-+        RETURNFUNC(RIG_OK);
-+
-+    default:
-+        RETURNFUNC(kenwood_get_level(rig, vfo, level, val));
-+    }
-+}
-+
-+/*
-+ * rgo_one_read_live_mode
-+ *
-+ * Safety-net helper: reads the rig's active mode with a plain "MD;" query.
-+ * The TX/CW/mode-set guards must not use kenwood_get_mode() for this: with
-+ * is_emulation set (as in this backend) kenwood_get_mode() returns RIG_OK
-+ * *without writing *mode* when called for RIG_VFO_B, which left the guards
-+ * reading an uninitialised variable. MD does not depend on the VFO argument
-+ * anyway -- it always reports the mode the rig is in right now, which is
-+ * what matters before keying. *mode is RIG_MODE_NONE on any failure.
-+ */
-+static int rgo_one_read_live_mode(RIG *rig, rmode_t *mode)
-+{
-+    char buf[20];
-+    int retval, kmode;
-+
-+    *mode = RIG_MODE_NONE;
-+
-+    retval = kenwood_safe_transaction(rig, "MD", buf, sizeof(buf), 3);
-+
-+    if (retval != RIG_OK)
-+    {
-+        return retval;
-+    }
-+
-+    kmode = (buf[2] <= '9') ? buf[2] - '0' : buf[2] - 'A' + 10;
-+    *mode = kenwood2rmode(kmode, kenwood_caps(rig)->mode_table);
-+
-+    /* same RTTY->PKT remapping as kenwood_get_mode() applies for emulations */
-+    if (*mode == RIG_MODE_RTTY) { *mode = RIG_MODE_PKTLSB; }
-+
-+    if (*mode == RIG_MODE_RTTYR) { *mode = RIG_MODE_PKTUSB; }
-+
-+    return RIG_OK;
++    return kenwood_get_level(rig, vfo, level, val);
 +}
 +
 +/*
@@ -1816,97 +1786,12 @@ index 000000000..7650812ff
 +static int rgo_one_v1v5_set_mode(RIG *rig, vfo_t vfo, rmode_t mode, pbwidth_t width)
 +{
 +    int retval;
-+    rmode_t confirmed_mode = RIG_MODE_NONE;
 +
 +    ENTERFUNC;
 +
 +    retval = kenwood_set_mode(rig, vfo, mode, width);
 +
-+    if (retval != RIG_OK)
-+    {
-+        RETURNFUNC(retval);
-+    }
-+
-+    retval = rgo_one_read_live_mode(rig, &confirmed_mode);
-+
-+    if (retval != RIG_OK)
-+    {
-+        rig_debug(RIG_DEBUG_ERR,
-+                  "%s: mode set to %s but could not verify by readback: %s\n",
-+                  __func__, rig_strrmode(mode), rigerror(retval));
-+        RETURNFUNC(retval);
-+    }
-+
-+    if (confirmed_mode != mode)
-+    {
-+        rig_debug(RIG_DEBUG_ERR,
-+                  "%s: mode verification failed -- requested %s, rig reports %s\n",
-+                  __func__, rig_strrmode(mode), rig_strrmode(confirmed_mode));
-+        RETURNFUNC(-RIG_EPROTO);
-+    }
-+
-+    RETURNFUNC(RIG_OK);
-+}
-+
-+/*
-+ * rgo_one_v1v5_set_ptt
-+ *
-+ * Only TX0 (normal transmit) and RX are confirmed on V1-V5.
-+ * TX1 (data) and TX2 (tune) are not implemented.
-+ *
-+ * Safety net: refuse to key TX if the CAT link cannot confirm a sane,
-+ * known mode right now (see rgo_one_v6.c rgo_one_set_ptt for rationale --
-+ * this addresses a real hardware incident on V6, same architecture here).
-+ * Callers remain responsible for verifying the *correct* mode via
-+ * rig_get_mode() before every TX -- this API carries no mode parameter.
-+ */
-+static int rgo_one_v1v5_set_ptt(RIG *rig, vfo_t vfo, ptt_t ptt)
-+{
-+    const char *cmd;
-+    int retval;
-+
-+    ENTERFUNC;
-+
-+    switch (ptt)
-+    {
-+    case RIG_PTT_ON:
-+    case RIG_PTT_ON_MIC:
-+    case RIG_PTT_ON_DATA:
-+    {
-+        rmode_t cur_mode = RIG_MODE_NONE;
-+
-+        retval = rgo_one_read_live_mode(rig, &cur_mode);
-+
-+        if (retval != RIG_OK)
-+        {
-+            rig_debug(RIG_DEBUG_ERR,
-+                      "%s: refusing TX -- could not read current mode: %s\n",
-+                      __func__, rigerror(retval));
-+            RETURNFUNC(retval);
-+        }
-+
-+        if (cur_mode == RIG_MODE_NONE)
-+        {
-+            rig_debug(RIG_DEBUG_ERR,
-+                      "%s: refusing TX -- rig reports no valid mode\n", __func__);
-+            RETURNFUNC(-RIG_EPROTO);
-+        }
-+
-+        cmd = "TX0";
-+        break;
-+    }
-+
-+    case RIG_PTT_OFF:
-+        cmd = "RX";
-+        break;
-+
-+    default:
-+        RETURNFUNC(-RIG_EINVAL);
-+    }
-+
-+    retval = kenwood_transaction(rig, cmd, NULL, 0);
-+
-+    if (ptt == RIG_PTT_OFF) { hl_usleep(100 * 1000); }
++    if (retval == RIG_OK) { retval = rgo_one_verify_mode(rig, mode); }
 +
 +    RETURNFUNC(retval);
 +}
@@ -1926,28 +1811,13 @@ index 000000000..7650812ff
 + */
 +static int rgo_one_v1v5_send_morse(RIG *rig, vfo_t vfo, const char *msg)
 +{
-+    rmode_t cur_mode = RIG_MODE_NONE;
 +    int retval;
 +
 +    ENTERFUNC;
 +
-+    retval = rgo_one_read_live_mode(rig, &cur_mode);
++    retval = rgo_one_check_cw_mode(rig);
 +
-+    if (retval != RIG_OK)
-+    {
-+        rig_debug(RIG_DEBUG_ERR,
-+                  "%s: refusing CW keying -- could not read current mode: %s\n",
-+                  __func__, rigerror(retval));
-+        RETURNFUNC(retval);
-+    }
-+
-+    if ((cur_mode & (RIG_MODE_CW | RIG_MODE_CWR)) == 0)
-+    {
-+        rig_debug(RIG_DEBUG_ERR,
-+                  "%s: refusing CW keying -- rig is in %s, not CW/CWR\n",
-+                  __func__, rig_strrmode(cur_mode));
-+        RETURNFUNC(-RIG_EINVAL);
-+    }
++    if (retval != RIG_OK) { RETURNFUNC(retval); }
 +
 +    RETURNFUNC(kenwood_send_morse(rig, vfo, msg));
 +}
@@ -1963,7 +1833,6 @@ index 000000000..7650812ff
 +    char buf[20];
 +    int retval;
 +    int rit_enabled;
-+    int xit_enabled;
 +
 +    ENTERFUNC;
 +
@@ -1985,9 +1854,7 @@ index 000000000..7650812ff
 +        RETURNFUNC(retval);
 +    }
 +
-+    xit_enabled = 0;
-+
-+    if (!rit_enabled && !xit_enabled)
++    if (!rit_enabled)
 +    {
 +        retval = kenwood_set_func(rig, vfo, RIG_FUNC_RIT, 1);
 +
@@ -2004,7 +1871,7 @@ index 000000000..7650812ff
 +        RETURNFUNC(retval);
 +    }
 +
-+    if (!rit_enabled && !xit_enabled)
++    if (!rit_enabled)
 +    {
 +        retval = kenwood_set_func(rig, vfo, RIG_FUNC_RIT, 0);
 +
@@ -2024,38 +1891,6 @@ index 000000000..7650812ff
 +    retval = kenwood_transaction(rig, buf, NULL, 0);
 +
 +    RETURNFUNC(retval);
-+}
-+
-+/*
-+ * rgo_one_v1v5_get_rit
-+ *
-+ * Read RIT offset from IF frame (TS-480 compatible, position 18).
-+ */
-+static int rgo_one_v1v5_get_rit(RIG *rig, vfo_t vfo, shortfreq_t *rit)
-+{
-+    int retval;
-+    char buf[7];
-+    struct kenwood_priv_data *priv = STATE(rig)->priv;
-+
-+    ENTERFUNC;
-+
-+    if (!rit)
-+    {
-+        RETURNFUNC(-RIG_EINVAL);
-+    }
-+
-+    retval = kenwood_get_if(rig);
-+
-+    if (retval != RIG_OK)
-+    {
-+        RETURNFUNC(retval);
-+    }
-+
-+    memcpy(buf, &priv->info[18], 5);
-+    buf[6] = '\0';
-+    *rit = atoi(buf);
-+
-+    RETURNFUNC(RIG_OK);
 +}
 +
 +/*
@@ -2094,8 +1929,6 @@ index 000000000..7650812ff
 +    priv = (struct kenwood_priv_data *) STATE(rig)->priv;
 +
 +    priv->ag_format = 2;
-+    priv->micgain_min = 0;
-+    priv->micgain_max = 100;
 +
 +    RETURNFUNC(RIG_OK);
 +}
@@ -2142,14 +1975,14 @@ index 000000000..7650812ff
 + * RGO ONE V1-V5 rig capabilities
 + *
 + * Based on confirmed CAT commands from Don WB8YQJ (firmware 2.51a, Jan 2024).
-+ * Untested against real V1-V5 hardware by the author.
++ * See the file header for the test status.
 + */
 +struct rig_caps rgo_one_v1v5_caps =
 +{
 +    RIG_MODEL(RIG_MODEL_RGOONE_V1V5),
 +    .model_name = "RGO ONE V1-V5",
 +    .mfg_name = "LZ2JR",
-+    .version = "20261007.0",
++    .version = "20261222.0",
 +    .copyright = "LGPL",
 +    .status = RIG_STATUS_BETA,
 +    .rig_type = RIG_TYPE_TRANSCEIVER,
@@ -2175,60 +2008,26 @@ index 000000000..7650812ff
 +    .agc_levels = { RIG_AGC_OFF, RIG_AGC_FAST, RIG_AGC_SLOW },
 +
 +    .rx_range_list1 = {
-+        {kHz(1800), kHz(29700), RGOONE_V1V5_ALL_MODES, -1, -1, RGOONE_V1V5_VFO},
++        {kHz(1800), kHz(29700), RGOONE_ALL_MODES, -1, -1, RGOONE_VFO},
 +        RIG_FRNG_END,
 +    },
 +    .tx_range_list1 = {
-+        {kHz(1800),  kHz(2000),  RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(1800),  kHz(2000),  RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(3500),  kHz(4000),  RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(3500),  kHz(4000),  RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(7000),  kHz(7300),  RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(7000),  kHz(7300),  RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(10100), kHz(10150), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(10100), kHz(10150), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(14000), kHz(14350), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(14000), kHz(14350), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(18068), kHz(18168), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(18068), kHz(18168), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(21000), kHz(21450), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(21000), kHz(21450), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(24890), kHz(24990), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(24890), kHz(24990), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(28000), kHz(29700), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(28000), kHz(29700), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
++        RGOONE_TX_RANGES,
 +        RIG_FRNG_END,
 +    },
 +    .rx_range_list2 = {
-+        {kHz(1800), kHz(29700), RGOONE_V1V5_ALL_MODES, -1, -1, RGOONE_V1V5_VFO},
++        {kHz(1800), kHz(29700), RGOONE_ALL_MODES, -1, -1, RGOONE_VFO},
 +        RIG_FRNG_END,
 +    },
 +    .tx_range_list2 = {
-+        {kHz(1800),  kHz(2000),  RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(1800),  kHz(2000),  RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(3500),  kHz(4000),  RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(3500),  kHz(4000),  RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(7000),  kHz(7300),  RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(7000),  kHz(7300),  RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(10100), kHz(10150), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(10100), kHz(10150), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(14000), kHz(14350), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(14000), kHz(14350), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(18068), kHz(18168), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(18068), kHz(18168), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(21000), kHz(21450), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(21000), kHz(21450), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(24890), kHz(24990), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(24890), kHz(24990), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
-+        {kHz(28000), kHz(29700), RGOONE_V1V5_OTHER_TX_MODES, 5000, 50000, RGOONE_V1V5_VFO},
-+        {kHz(28000), kHz(29700), RGOONE_V1V5_AM_TX_MODES, 5000, 12500, RGOONE_V1V5_VFO},
++        RGOONE_TX_RANGES,
 +        RIG_FRNG_END,
 +    },
 +    .tuning_steps = {
-+        {RGOONE_V1V5_ALL_MODES, 1},
-+        {RGOONE_V1V5_ALL_MODES, 10},
-+        {RGOONE_V1V5_ALL_MODES, 100},
-+        {RGOONE_V1V5_ALL_MODES, kHz(1)},
++        {RGOONE_ALL_MODES, 1},
++        {RGOONE_ALL_MODES, 10},
++        {RGOONE_ALL_MODES, 100},
++        {RGOONE_ALL_MODES, kHz(1)},
 +        RIG_TS_END,
 +    },
 +    .filters = {
@@ -2257,7 +2056,7 @@ index 000000000..7650812ff
 +    .set_freq = kenwood_set_freq,
 +    .get_freq = kenwood_get_freq,
 +    .set_rit = rgo_one_v1v5_set_rit,
-+    .get_rit = rgo_one_v1v5_get_rit,
++    .get_rit = rgo_one_get_rit,
 +    .set_mode = rgo_one_v1v5_set_mode,
 +    .get_mode = kenwood_get_mode,
 +    .set_vfo = kenwood_set_vfo,
@@ -2265,7 +2064,7 @@ index 000000000..7650812ff
 +    .set_split_vfo = kenwood_set_split_vfo,
 +    .get_split_vfo = kenwood_get_split_vfo_if,
 +    .get_ptt = kenwood_get_ptt,
-+    .set_ptt = rgo_one_v1v5_set_ptt,
++    .set_ptt = rgo_one_set_ptt,    /* TX0 and RX only */
 +    .get_info = rgo_one_v1v5_get_info,
 +    .reset = kenwood_reset,
 +    .has_set_level = RGOONE_V1V5_LEVEL_SET,
@@ -2283,10 +2082,10 @@ index 000000000..7650812ff
 +};
 diff --git a/rigs/rgo/rgo_one_v6.c b/rigs/rgo/rgo_one_v6.c
 new file mode 100644
-index 000000000..9f14549f3
+index 000000000..37569f09f
 --- /dev/null
 +++ b/rigs/rgo/rgo_one_v6.c
-@@ -0,0 +1,1887 @@
+@@ -0,0 +1,2415 @@
 +/*
 + *  Hamlib RGO backend - RGO ONE V6 description
 + *  Copyright (c) 2026 by Joerg DJ4WD
@@ -2311,14 +2110,15 @@ index 000000000..9f14549f3
 +/*
 + * RGO ONE V6 - All-Mode HF Transceiver (1.5-30 MHz receive, FW 1.10+;
 + * 1.8-29.7 MHz on older firmware -- see rx_range_list1/2 below)
-+ * 50W CW/SSB/FM/RTTY, 12.5W AM
++ * 50 W
 + * TS-480SAT compatible CAT protocol
 + *
-+ * CAT reference: RGO_ONE_V6_CAT_Manual1.03.pdf
++ * CAT reference: RGO_ONE_V6_CAT_Manual1.05.pdf
 + *
 + * Documented CAT commands (FW 1.08+):
 + *   AC AI BD BU EX FA FB FR FS FT FW GT ID IF KS KY LK MC MD MG ML
 + *   MR MW NB NL PA PB PC PL RA RC RD RG RM RT RU RX SD SM SN TX VD VG XT
++ * New in FW 1.11: BW (IF filter on/off + bandwidth), FR/FT decoupled (split)
 + *
 + * NOT documented (TS-480 only, may or may not work):
 + *   AG0 SQ0 BY PR VX NR SR UP DN VV PT TY
@@ -2331,17 +2131,14 @@ index 000000000..9f14549f3
 +#include "hamlib/rig.h"
 +#include "cal.h"
 +#include "cache.h"
++#include "fifo.h"
 +#include "idx_builtin.h"
 +#include "iofunc.h"
 +#include "misc.h"
 +#include "register.h"
 +#include "serial.h"
 +#include "kenwood.h"
-+
-+#define RGOONE_ALL_MODES (RIG_MODE_LSB|RIG_MODE_USB|RIG_MODE_CW|RIG_MODE_CWR|RIG_MODE_AM|RIG_MODE_FM|RIG_MODE_RTTY)
-+#define RGOONE_OTHER_TX_MODES (RIG_MODE_CW|RIG_MODE_CWR|RIG_MODE_LSB|RIG_MODE_USB|RIG_MODE_FM|RIG_MODE_RTTY)
-+#define RGOONE_AM_TX_MODES RIG_MODE_AM
-+#define RGOONE_VFO (RIG_VFO_A|RIG_VFO_B)
++#include "rgo.h"
 +
 +/*
 + * Levels verified against CAT manual:
@@ -2351,7 +2148,7 @@ index 000000000..9f14549f3
 + *   RM (0=pwr, 1=ALC, 2=SWR, 3=COMP, reading 0000-0015)
 + *
 + * NOT in CAT manual (delegated to kenwood, may not work):
-+ *   AF (AG0), SQL (SQ0), CWPITCH (PT/EX)
++ *   AF (AG0), SQL (SQ0)
 + */
 +#define RGOONE_LEVEL_GET (RIG_LEVEL_RFPOWER|RIG_LEVEL_AF|RIG_LEVEL_RF|RIG_LEVEL_SQL|RIG_LEVEL_AGC|RIG_LEVEL_MICGAIN|RIG_LEVEL_STRENGTH|RIG_LEVEL_KEYSPD| \
 +    RIG_LEVEL_MONITOR_GAIN|RIG_LEVEL_NB|RIG_LEVEL_PREAMP|RIG_LEVEL_COMP|RIG_LEVEL_ATT|RIG_LEVEL_VOXDELAY|RIG_LEVEL_VOXGAIN|RIG_LEVEL_BKIN_DLYMS| \
@@ -2366,9 +2163,9 @@ index 000000000..9f14549f3
 + *   NB (NB cmd), RIT (RT cmd), XIT (XT cmd), TUNER (AC cmd),
 + *   MON (ML cmd), FBKIN (SD cmd), LOCK (LK cmd)
 + *
-+ * REMOVED (not in CAT manual):
-+ *   COMP (PR cmd not documented, use PL level instead)
-+ *   VOX (VX cmd not documented, use VG level, VG000=VOX off)
++ * Not offered:
++ *   COMP (PR not documented, use the PL level)
++ *   VOX (VX not documented, use the VG level, VG000 = off)
 + */
 +#define RGOONE_FUNC_ALL (RIG_FUNC_NB|RIG_FUNC_RIT|RIG_FUNC_XIT| \
 +    RIG_FUNC_TUNER|RIG_FUNC_MON|RIG_FUNC_FBKIN|RIG_FUNC_LOCK)
@@ -2404,83 +2201,131 @@ index 000000000..9f14549f3
 +    } }
 +
 +/*
++ * rgo_one_read_int
++ *
++ * Sends a query, checks the length of the answer and reads the number that
++ * starts at position offset.
++ */
++static int rgo_one_read_int(RIG *rig, const char *cmd, int len, int offset,
++                            int *value)
++{
++    char buf[20];
++    int retval;
++
++    retval = kenwood_safe_transaction(rig, cmd, buf, sizeof(buf), len);
++
++    if (retval != RIG_OK) { return retval; }
++
++    if (sscanf(buf + offset, "%d", value) != 1)
++    {
++        rig_debug(RIG_DEBUG_ERR, "%s: unexpected answer '%s'\n", __func__, buf);
++        return -RIG_EPROTO;
++    }
++
++    return RIG_OK;
++}
++
++/* LK: P1 = 0/1 (unlock/lock), P2 always 0 */
++int rgo_one_set_lock(RIG *rig, int status)
++{
++    char buf[8];
++
++    SNPRINTF(buf, sizeof(buf), "LK%c0", (status == 0) ? '0' : '1');
++    return kenwood_transaction(rig, buf, NULL, 0);
++}
++
++int rgo_one_get_lock(RIG *rig, int *status)
++{
++    char buf[8];
++    int retval = kenwood_safe_transaction(rig, "LK", buf, sizeof(buf), 4);
++
++    if (retval == RIG_OK) { *status = buf[2] != '0'; }
++
++    return retval;
++}
++
++/* GT: 000 = off, 001 = fast, 002 = slow */
++int rgo_one_set_agc(RIG *rig, value_t val)
++{
++    const char *cmd;
++
++    switch (val.i)
++    {
++    case RIG_AGC_OFF:  cmd = "GT000"; break;
++
++    case RIG_AGC_FAST: cmd = "GT001"; break;
++
++    case RIG_AGC_SLOW: cmd = "GT002"; break;
++
++    default:
++        rig_debug(RIG_DEBUG_ERR, "%s: unsupported agc value %d\n", __func__, val.i);
++        return -RIG_EINVAL;
++    }
++
++    return kenwood_transaction(rig, cmd, NULL, 0);
++}
++
++int rgo_one_get_agc(RIG *rig, value_t *val)
++{
++    char buf[8];
++    int retval = kenwood_safe_transaction(rig, "GT", buf, sizeof(buf), 5);
++
++    if (retval != RIG_OK) { return retval; }
++
++    switch (buf[4])
++    {
++    case '0': val->i = RIG_AGC_OFF; break;
++
++    case '1': val->i = RIG_AGC_FAST; break;
++
++    case '2': val->i = RIG_AGC_SLOW; break;
++
++    default: return -RIG_EPROTO;
++    }
++
++    return RIG_OK;
++}
++
++/*
 + * rgo_one_set_func
 + *
-+ * MON: ML command (ML000=off, ML001=on at level 1)
-+ * LOCK: LK command (LK00=unlock, LK10=lock; P2=0 always per RGO manual)
-+ * Others delegated to kenwood_set_func
++ * MON: ML command (ML000 = off, ML001 = on at level 1)
 + */
 +static int rgo_one_set_func(RIG *rig, vfo_t vfo, setting_t func, int status)
 +{
-+    char buf[20];
-+
-+    rig_debug(RIG_DEBUG_TRACE, "%s called\n", __func__);
-+
 +    switch (func)
 +    {
 +    case RIG_FUNC_MON:
-+        /* RGO ML: 000=off, 001-010=monitor level */
-+        SNPRINTF(buf, sizeof(buf), "ML00%c", (status == 0) ? '0' : '1');
-+        RETURNFUNC2(kenwood_transaction(rig, buf, NULL, 0));
++        return kenwood_transaction(rig, status ? "ML001" : "ML000", NULL, 0);
 +
 +    case RIG_FUNC_LOCK:
-+        /* RGO LK: P1=0/1 (unlock/lock), P2=0 always */
-+        SNPRINTF(buf, sizeof(buf), "LK%c0", (status == 0) ? '0' : '1');
-+        RETURNFUNC2(kenwood_transaction(rig, buf, NULL, 0));
++        return rgo_one_set_lock(rig, status);
 +
 +    default:
 +        return kenwood_set_func(rig, vfo, func, status);
 +    }
 +}
 +
-+/*
-+ * rgo_one_get_func
-+ *
-+ * MON: ML command, answer MLP1P1P1; (3 digits, >0 means on)
-+ * LOCK: LK command, answer LKP1P2; (P1=0/1, P2=0 always)
-+ */
 +static int rgo_one_get_func(RIG *rig, vfo_t vfo, setting_t func, int *status)
 +{
-+    char buf[20];
-+    int retval;
-+
-+    ENTERFUNC;
++    int raw, retval;
 +
 +    switch (func)
 +    {
 +    case RIG_FUNC_MON:
-+    {
-+        int raw_value;
-+        retval = kenwood_safe_transaction(rig, "ML", buf, sizeof(buf), 5);
++        /* ML: monitor level, > 0 means on */
++        retval = rgo_one_read_int(rig, "ML", 5, 2, &raw);
 +
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
++        if (retval == RIG_OK) { *status = raw > 0; }
 +
-+        sscanf(buf, "ML%d", &raw_value);
-+
-+        *status = (raw_value > 0);
-+        break;
-+    }
++        return retval;
 +
 +    case RIG_FUNC_LOCK:
-+        /* RGO LK answer: LKP1P2; where P1=0/1, P2=0 always */
-+        retval = kenwood_safe_transaction(rig, "LK", buf, sizeof(buf), 4);
-+
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        *status = buf[2] != '0';
-+        break;
++        return rgo_one_get_lock(rig, status);
 +
 +    default:
-+        RETURNFUNC(kenwood_get_func(rig, vfo, func, status));
++        return kenwood_get_func(rig, vfo, func, status);
 +    }
-+
-+    RETURNFUNC(RIG_OK);
 +}
 +
 +/*
@@ -2488,7 +2333,6 @@ index 000000000..9f14549f3
 + *
 + * RGO-specific level commands with correct value ranges from CAT manual:
 + *   RG: 000-100 (RF gain)
-+ *   SQ0: not documented, delegated to kenwood
 + *   GT: 000/001/002 (AGC off/fast/slow)
 + *   ML: 000-010 (monitor gain, 000=off)
 + *   NL: 000-016 (noise blanker level)
@@ -2516,37 +2360,8 @@ index 000000000..9f14549f3
 +        SNPRINTF(levelbuf, sizeof(levelbuf), "RG%03d", kenwood_val);
 +        break;
 +
-+    case RIG_LEVEL_AF:
-+        /* AG0: not in RGO manual, delegate to kenwood (may work via TS-480 compat) */
-+        return kenwood_set_level(rig, vfo, level, val);
-+
-+    case RIG_LEVEL_SQL:
-+        /* SQ0: not in RGO manual, delegate to kenwood (may work via TS-480 compat) */
-+        return kenwood_set_level(rig, vfo, level, val);
-+
 +    case RIG_LEVEL_AGC:
-+        /* RGO GT: 000=off, 001=fast, 002=slow */
-+        switch (val.i)
-+        {
-+        case RIG_AGC_OFF:
-+            kenwood_val = 0;
-+            break;
-+
-+        case RIG_AGC_FAST:
-+            kenwood_val = 1;
-+            break;
-+
-+        case RIG_AGC_SLOW:
-+            kenwood_val = 2;
-+            break;
-+
-+        default:
-+            rig_debug(RIG_DEBUG_ERR, "%s: unsupported agc value", __func__);
-+            return -RIG_EINVAL;
-+        }
-+
-+        SNPRINTF(levelbuf, sizeof(levelbuf), "GT%03d", kenwood_val);
-+        break;
++        return rgo_one_set_agc(rig, val);
 +
 +    case RIG_LEVEL_MONITOR_GAIN:
 +        /* RGO ML: 000-010 (000=off, 001-010=monitor level) */
@@ -2561,9 +2376,8 @@ index 000000000..9f14549f3
 +        break;
 +
 +    case RIG_LEVEL_PREAMP:
-+        /* RGO PA set: nur P1 -- "PA1" oder "PA0" (kein P2).
-+         * Doku zeigt "PAP1P2;" aber Firmware ignoriert "PA10" stillschweigend.
-+         * TS-480-Format "PA1"/"PA0" funktioniert. Answer ist weiterhin "PAP1P2;". */
++        /* Only P1 is sent: the manual documents "PAP1P2;", but the firmware
++         * silently ignores "PA10". The answer still is "PAP1P2;". */
 +        if (val.i != 1 && val.i != 0)
 +        {
 +            RETURNFUNC2(-RIG_EINVAL);
@@ -2689,6 +2503,14 @@ index 000000000..9f14549f3
 +        RETURNFUNC(-RIG_EPROTO);
 +    }
 +
++    /* FW 1.11 ignores RM3 (COMP) and keeps reporting the previous meter */
++    if (type_read != meter_type)
++    {
++        rig_debug(RIG_DEBUG_ERR, "%s: asked for meter %d, got '%s'\n",
++                  __func__, meter_type, ackbuf);
++        RETURNFUNC(-RIG_EPROTO);
++    }
++
 +    *meter_value = value_read;
 +
 +    RETURNFUNC(RIG_OK);
@@ -2702,311 +2524,147 @@ index 000000000..9f14549f3
 +static int rgo_one_get_level(RIG *rig, vfo_t vfo, setting_t level,
 +                             value_t *val)
 +{
-+    char ackbuf[50];
-+    size_t ack_len, ack_len_expected;
-+    int levelint;
-+    int retval;
++    char ackbuf[20];
++    int raw;
++    int retval = RIG_OK;
 +
 +    ENTERFUNC;
 +
 +    switch (level)
 +    {
-+    case RIG_LEVEL_AF:
-+        /* AG0: not in RGO manual, delegate to kenwood */
-+        RETURNFUNC(kenwood_get_level(rig, vfo, level, val));
-+
 +    case RIG_LEVEL_RF:
-+        /* RGO RG: 000-100 */
-+        retval = kenwood_transaction(rig, "RG", ackbuf, sizeof(ackbuf));
++        /* RG: 000-100 */
++        retval = rgo_one_read_int(rig, "RG", 5, 2, &raw);
 +
-+        if (RIG_OK != retval)
-+        {
-+            RETURNFUNC(retval);
-+        }
++        if (retval == RIG_OK) { val->f = raw / 100.0f; }
 +
-+        ack_len = strlen(ackbuf);
-+
-+        if (5 != ack_len)
-+        {
-+            RETURNFUNC(-RIG_EPROTO);
-+        }
-+
-+        if (1 != sscanf(&ackbuf[2], "%d", &levelint))
-+        {
-+            RETURNFUNC(-RIG_EPROTO);
-+        }
-+
-+        val->f = levelint / (float) 100;
-+        RETURNFUNC(RIG_OK);
-+
-+    case RIG_LEVEL_SQL:
-+        /* SQ0: not in RGO manual, delegate to kenwood */
-+        RETURNFUNC(kenwood_get_level(rig, vfo, level, val));
++        break;
 +
 +    case RIG_LEVEL_AGC:
-+        /* RGO GT: 000/001/002 */
-+        retval = kenwood_transaction(rig, "GT", ackbuf, sizeof(ackbuf));
-+        ack_len_expected = 5;
-+
-+        if (RIG_OK != retval)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        ack_len = strlen(ackbuf);
-+
-+        if (ack_len != ack_len_expected)
-+        {
-+            RETURNFUNC(-RIG_EPROTO);
-+        }
-+
-+        switch (ackbuf[ack_len_expected - 1])
-+        {
-+        case '0':
-+            val->i = RIG_AGC_OFF;
-+            break;
-+
-+        case '1':
-+            val->i = RIG_AGC_FAST;
-+            break;
-+
-+        case '2':
-+            val->i = RIG_AGC_SLOW;
-+            break;
-+
-+        default:
-+            RETURNFUNC(-RIG_EPROTO);
-+        }
-+
-+        RETURNFUNC(RIG_OK);
++        retval = rgo_one_get_agc(rig, val);
++        break;
 +
 +    case RIG_LEVEL_STRENGTH:
-+    {
-+        /* RGO SM: SM0P2P2P2P2; P2=0000-0015.
-+         * kenwood_get_level sends bare "SM" (no VFO digit) for non-TS480 rigs
-+         * which the RGO does not understand. Send "SM0" directly. */
-+        int raw_value;
++        /* SM0: 0000-0015. kenwood_get_level() sends "SM" without the VFO
++         * digit, which the RGO does not understand. */
 +        if (CACHE(rig)->ptt != RIG_PTT_OFF)
 +        {
 +            val->i = -9 * 6;
-+            RETURNFUNC(RIG_OK);
++            break;
 +        }
-+        retval = kenwood_safe_transaction(rig, "SM0", ackbuf, sizeof(ackbuf), 7);
-+        if (retval != RIG_OK) { RETURNFUNC(retval); }
-+        sscanf(ackbuf + 3, "%d", &raw_value);
-+        val->i = (int)rig_raw2val(raw_value, &rig->caps->str_cal);
-+        RETURNFUNC(RIG_OK);
-+    }
++
++        retval = rgo_one_read_int(rig, "SM0", 7, 3, &raw);
++
++        if (retval == RIG_OK) { val->i = (int) rig_raw2val(raw, &rig->caps->str_cal); }
++
++        break;
 +
 +    case RIG_LEVEL_MONITOR_GAIN:
-+    {
-+        /* RGO ML: 000-010 */
-+        int raw_value;
-+        retval = kenwood_safe_transaction(rig, "ML", ackbuf, sizeof(ackbuf), 5);
++        /* ML: 000-010 */
++        retval = rgo_one_read_int(rig, "ML", 5, 2, &raw);
 +
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
++        if (retval == RIG_OK) { val->f = raw / 10.0f; }
 +
-+        sscanf(ackbuf, "ML%d", &raw_value);
-+
-+        val->f = (float) raw_value / 10.0f;
 +        break;
-+    }
 +
 +    case RIG_LEVEL_NB:
-+    {
-+        /* RGO NL: 000-016 */
-+        int raw_value;
-+        retval = kenwood_safe_transaction(rig, "NL", ackbuf, sizeof(ackbuf), 5);
++        /* NL: 000-016 */
++        retval = rgo_one_read_int(rig, "NL", 5, 2, &raw);
 +
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
++        if (retval == RIG_OK) { val->f = raw / 16.0f; }
 +
-+        sscanf(ackbuf, "NL%d", &raw_value);
-+
-+        val->f = (float) raw_value / 16.0f;
 +        break;
-+    }
 +
 +    case RIG_LEVEL_PREAMP:
-+        /* RGO PA: answer PAP1P2; (P1=0/1, P2=0) = 4 chars */
++        /* PAP1P2: P1 = 0/1, P2 = 0 */
 +        retval = kenwood_safe_transaction(rig, "PA", ackbuf, sizeof(ackbuf), 4);
 +
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
++        if (retval == RIG_OK) { val->i = ackbuf[2] == '1'; }
 +
-+        val->i = ackbuf[2] == '1' ? 1 : 0;
 +        break;
 +
 +    case RIG_LEVEL_ATT:
-+        /* RGO RA: answer RAP1P1P2P2; = 6 chars, P1=00/01 */
++        /* RAP1P1P2P2: P1 = 00/01 */
 +        retval = kenwood_safe_transaction(rig, "RA", ackbuf, sizeof(ackbuf), 6);
 +
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
++        if (retval == RIG_OK) { val->i = ackbuf[3] == '1'; }
 +
-+        val->i = ackbuf[3] == '1' ? 1 : 0;
 +        break;
 +
 +    case RIG_LEVEL_SWR:
-+    {
-+        /* RGO RM: meter 2 = SWR, reading 0000-0015 */
-+        int meter_val;
++        retval = rgo_one_read_meter(rig, 2, &raw);
 +
-+        retval = rgo_one_read_meter(rig, 2, &meter_val);
-+
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        if (rig->caps->swr_cal.size)
-+        {
-+            val->f = rig_raw2val_float(meter_val, &rig->caps->swr_cal);
-+        }
-+        else
-+        {
-+            val->f = (float) meter_val / 2.0f;
-+        }
++        if (retval == RIG_OK) { val->f = rig_raw2val_float(raw, &rig->caps->swr_cal); }
 +
 +        break;
-+    }
 +
 +    case RIG_LEVEL_COMP_METER:
-+    {
-+        /* RGO RM: meter 3 = COMP, reading 0000-0015 */
-+        int meter_val;
++        retval = rgo_one_read_meter(rig, 3, &raw);
 +
-+        retval = rgo_one_read_meter(rig, 3, &meter_val);
++        if (retval == RIG_OK) { val->f = raw; }
 +
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        val->f = (float) meter_val;
 +        break;
-+    }
 +
 +    case RIG_LEVEL_ALC:
-+    {
-+        /* RGO RM: meter 1 = ALC, reading 0000-0015 */
-+        int meter_val;
++        retval = rgo_one_read_meter(rig, 1, &raw);
 +
-+        retval = rgo_one_read_meter(rig, 1, &meter_val);
++        if (retval == RIG_OK) { val->f = raw / 4.0f; }
 +
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        val->f = (float) meter_val / 4.0f;
 +        break;
-+    }
 +
 +    case RIG_LEVEL_RFPOWER_METER:
-+    {
-+        /* RGO SM: P1=0, P2=0000-0015 */
-+        int raw_value;
-+
++        /* SM0 shows the output power while transmitting: 0000-0015 */
 +        if (CACHE(rig)->ptt == RIG_PTT_OFF)
 +        {
 +            val->f = 0;
 +            break;
 +        }
 +
-+        retval = kenwood_safe_transaction(rig, "SM0", ackbuf, sizeof(ackbuf), 7);
++        retval = rgo_one_read_int(rig, "SM0", 7, 3, &raw);
 +
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
++        if (retval == RIG_OK) { val->f = raw / 15.0f; }
 +
-+        sscanf(ackbuf, "SM0%d", &raw_value);
++        break;
 +
-+        val->f = (float) raw_value / 15.0f;
++    case RIG_LEVEL_RFPOWER:
++        /* PC: 000-050 (50 W max). kenwood_get_power_minmax() is not
++         * compatible with the RGO, see rgo_one_set_level(). */
++        retval = rgo_one_read_int(rig, "PC", 5, 2, &raw);
++
++        if (retval == RIG_OK) { val->f = raw / 50.0f; }
++
++        break;
++
++    case RIG_LEVEL_VOXGAIN:
++        /* VG: 000-010 (000 = VOX off), kenwood uses a 0-9 scale */
++        retval = rgo_one_read_int(rig, "VG", 5, 2, &raw);
++
++        if (retval == RIG_OK) { val->f = raw / 10.0f; }
++
++        break;
++
++    case RIG_LEVEL_COMP:
++        /* PLP1P1P1P2P2P2: read P2, the output level */
++        retval = rgo_one_read_int(rig, "PL", 8, 5, &raw);
++
++        if (retval == RIG_OK) { val->f = raw / 10.0f; }
++
++        break;
++
++    case RIG_LEVEL_BKIN_DLYMS:
++        /* SD: 0000-1200 ms, kenwood stops at 1000 ms */
++        retval = rgo_one_read_int(rig, "SD", 6, 2, &raw);
++
++        if (retval == RIG_OK) { val->i = raw; }
++
++        break;
++
++    default:
++        retval = kenwood_get_level(rig, vfo, level, val);
 +        break;
 +    }
 +
-+    case RIG_LEVEL_RFPOWER:
-+    {
-+        /* RGO PC: 000-050 (50W max). kenwood uses kenwood_get_power_minmax()
-+         * which is incompatible with RGO's plain "PC;" query. */
-+        int raw_value;
-+        retval = kenwood_safe_transaction(rig, "PC", ackbuf, sizeof(ackbuf), 5);
-+
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        sscanf(ackbuf + 2, "%d", &raw_value);
-+        val->f = (float) raw_value / 50.0f;
-+        RETURNFUNC(RIG_OK);
-+    }
-+
-+    case RIG_LEVEL_VOXGAIN:
-+    {
-+        /* RGO VG: 000-010 (000=VOX off). kenwood uses 0-9 scale. */
-+        int raw_value;
-+        retval = kenwood_safe_transaction(rig, "VG", ackbuf, sizeof(ackbuf), 5);
-+
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        sscanf(ackbuf + 2, "%d", &raw_value);
-+        val->f = (float) raw_value / 10.0f;
-+        RETURNFUNC(RIG_OK);
-+    }
-+
-+    case RIG_LEVEL_COMP:
-+    {
-+        /* RGO PL: PLP1P1P1P2P2P2 - P2 ist Output-Level (Position 5-7). */
-+        int raw_value;
-+        retval = kenwood_safe_transaction(rig, "PL", ackbuf, sizeof(ackbuf), 8);
-+
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        sscanf(ackbuf + 5, "%3d", &raw_value);
-+        val->f = (float) raw_value / 10.0f;
-+        RETURNFUNC(RIG_OK);
-+    }
-+
-+    case RIG_LEVEL_BKIN_DLYMS:
-+    {
-+        /* RGO SD: 0000-1200 ms. kenwood_get_level ist kompatibel, aber wir
-+         * ueberschreiben um den kenwood-Pfad mit cap 1000ms zu umgehen. */
-+        int raw_value;
-+        retval = kenwood_safe_transaction(rig, "SD", ackbuf, sizeof(ackbuf), 6);
-+
-+        if (retval != RIG_OK)
-+        {
-+            RETURNFUNC(retval);
-+        }
-+
-+        sscanf(ackbuf + 2, "%d", &raw_value);
-+        val->i = raw_value;
-+        RETURNFUNC(RIG_OK);
-+    }
-+
-+    default:
-+        RETURNFUNC(kenwood_get_level(rig, vfo, level, val));
-+    }
-+
-+    RETURNFUNC(RIG_OK);
++    RETURNFUNC(retval);
 +}
 +
 +/*
@@ -3044,7 +2702,7 @@ index 000000000..9f14549f3
 + * anyway -- it always reports the mode the rig is in right now, which is
 + * what matters before keying. *mode is RIG_MODE_NONE on any failure.
 + */
-+static int rgo_one_read_live_mode(RIG *rig, rmode_t *mode)
++int rgo_one_read_live_mode(RIG *rig, rmode_t *mode)
 +{
 +    char buf[20];
 +    int retval, kmode;
@@ -3070,6 +2728,691 @@ index 000000000..9f14549f3
 +}
 +
 +/*
++ * rgo_one_verify_mode
++ *
++ * Reads the mode back after a mode change, see rgo_one_set_mode().
++ */
++int rgo_one_verify_mode(RIG *rig, rmode_t mode)
++{
++    rmode_t confirmed_mode = RIG_MODE_NONE;
++    int retval = rgo_one_read_live_mode(rig, &confirmed_mode);
++
++    if (retval != RIG_OK)
++    {
++        rig_debug(RIG_DEBUG_ERR,
++                  "%s: mode set to %s but could not verify by readback: %s\n",
++                  __func__, rig_strrmode(mode), rigerror(retval));
++        return retval;
++    }
++
++    if (confirmed_mode != mode)
++    {
++        rig_debug(RIG_DEBUG_ERR,
++                  "%s: mode verification failed -- requested %s, rig reports %s\n",
++                  __func__, rig_strrmode(mode), rig_strrmode(confirmed_mode));
++        return -RIG_EPROTO;
++    }
++
++    return RIG_OK;
++}
++
++/*
++ * rgo_one_check_cw_mode
++ *
++ * Safety net: RIG_OK only if the rig itself reports CW or CWR right now.
++ */
++int rgo_one_check_cw_mode(RIG *rig)
++{
++    rmode_t mode = RIG_MODE_NONE;
++    int retval = rgo_one_read_live_mode(rig, &mode);
++
++    if (retval != RIG_OK)
++    {
++        rig_debug(RIG_DEBUG_ERR,
++                  "%s: refusing CW keying -- could not read current mode: %s\n",
++                  __func__, rigerror(retval));
++        return retval;
++    }
++
++    if ((mode & (RIG_MODE_CW | RIG_MODE_CWR)) == 0)
++    {
++        rig_debug(RIG_DEBUG_ERR,
++                  "%s: refusing CW keying -- rig is in %s, not CW/CWR\n",
++                  __func__, rig_strrmode(mode));
++        return -RIG_EINVAL;
++    }
++
++    return RIG_OK;
++}
++
++/*
++ * Firmware 1.11 support: IF bandwidth (BW) and split (FR/FT)
++ *
++ * All of this is only used when rgo_one_open() has read a firmware version
++ * of 1.11 or later. Older firmware couples FR and FT and has no BW command,
++ * so every function below falls back to the kenwood_* implementation there.
++ *
++ * FR/FT behaviour of FW 1.11 (measured 2026-12-22):
++ *   - split off: FR also moves FT; split on: FR is silently ignored
++ *   - FT different from FR switches split on, FT equal to FR switches it off
++ *   - MD always refers to the RX VFO, also in split
++ *   - FR2 = memory mode; FT then answers "FT" without a digit, or "FT1"
++ *     for a channel with a separate TX slot
++ */
++#define RGOONE_FW_BW_SPLIT 111
++
++#define RGOONE_MEM 2     /* FR value in memory mode */
++#define RGOONE_NOTX (-1) /* FT answered without a digit */
++
++static int rgo_one_has_fw111(RIG *rig)
++{
++    const struct kenwood_priv_data *priv = STATE(rig)->priv;
++
++    return priv->fw_rev_uint >= RGOONE_FW_BW_SPLIT;
++}
++
++static int rgo_one_vfo_index(vfo_t vfo)
++{
++    switch (vfo)
++    {
++    case RIG_VFO_A:
++    case RIG_VFO_MAIN:
++        return 0;
++
++    case RIG_VFO_B:
++    case RIG_VFO_SUB:
++        return 1;
++
++    default:
++        return -1;
++    }
++}
++
++static vfo_t rgo_one_index_vfo(int idx)
++{
++    return idx == 0 ? RIG_VFO_A : idx == 1 ? RIG_VFO_B : RIG_VFO_MEM;
++}
++
++/* Read the RX (FR) and TX (FT) selection: 0 = A, 1 = B, 2 = memory */
++static int rgo_one_read_rxtx(RIG *rig, int *rx, int *tx)
++{
++    char buf[20];
++    int retval;
++
++    retval = kenwood_safe_transaction(rig, "FR", buf, sizeof(buf), 3);
++
++    if (retval != RIG_OK) { return retval; }
++
++    if (buf[2] < '0' || buf[2] > '2') { return -RIG_EPROTO; }
++
++    *rx = buf[2] - '0';
++
++    /* no safe_transaction: the answer has no digit in memory mode */
++    retval = kenwood_transaction(rig, "FT", buf, sizeof(buf));
++
++    if (retval != RIG_OK) { return retval; }
++
++    if (strncmp(buf, "FT", 2) != 0) { return -RIG_EPROTO; }
++
++    if (buf[2] == '\0') { *tx = RGOONE_NOTX; }
++    else if (buf[2] >= '0' && buf[2] <= '2') { *tx = buf[2] - '0'; }
++    else { return -RIG_EPROTO; }
++
++    if (*tx == RGOONE_NOTX && *rx != RGOONE_MEM) { return -RIG_EPROTO; }
++
++    return RIG_OK;
++}
++
++/* Is the rig transmitting, or is there still CW text in the keyer buffer? */
++static int rgo_one_read_busy(RIG *rig, int *transmitting, int *keyer_busy)
++{
++    char buf[50];
++    int retval;
++
++    retval = kenwood_safe_transaction(rig, "KY", buf, sizeof(buf), 3);
++
++    if (retval != RIG_OK) { return retval; }
++
++    *keyer_busy = buf[2] != '0';
++
++    retval = kenwood_safe_transaction(rig, "IF", buf, sizeof(buf), 37);
++
++    if (retval != RIG_OK) { return retval; }
++
++    *transmitting = buf[28] != '0';
++
++    return RIG_OK;
++}
++
++/* rig_stop_morse() was called and is waiting for the lock we hold */
++static int rgo_one_stop_requested(RIG *rig)
++{
++    const FIFO_RIG *fifo = STATE(rig)->fifo_morse;
++
++    return fifo != NULL && fifo->flush != 0;
++}
++
++/*
++ * CW text or a CW memory was started and its end has not been seen yet.
++ * Kept in priv->data, which nothing else uses for this rig: NULL = no.
++ */
++static char rgo_one_cw_started;
++
++static void rgo_one_mark_cw(RIG *rig, int started)
++{
++    struct kenwood_priv_data *priv = STATE(rig)->priv;
++
++    priv->data = started ? &rgo_one_cw_started : NULL;
++}
++
++/*
++ * Make sure the rig does not transmit and will not resume by itself.
++ *
++ * A single look is not enough while a CW text runs: KY0 only says that the
++ * buffer accepts text, and in the pauses between words the rig goes back to
++ * RX (measured with FW 1.11: 10 WPM, SD0500, 0.33 s RX per word space). So
++ * after CW text, or once TX was seen here, require RX without a break for
++ * three word spaces (7 dits of 1200 ms / WPM each).
++ *
++ * wait_for_end: wait for the end of a transmission, up to 60 s for CW text
++ * and 3 s for anything else; otherwise -RIG_ETIMEOUT as soon as TX is seen.
++ * Returns -RIG_ERJCTED if abort_on_stop and rig_stop_morse() was called.
++ */
++static int rgo_one_wait_idle(RIG *rig, int wait_for_end, int abort_on_stop)
++{
++    const struct kenwood_priv_data *priv = STATE(rig)->priv;
++    int cw = priv->data != NULL;
++    int need_ms = 0, quiet_ms = 0, wait_ms;
++
++    for (wait_ms = 0; ; wait_ms += 50)
++    {
++        int transmitting, keyer_busy;
++        int retval = rgo_one_read_busy(rig, &transmitting, &keyer_busy);
++
++        if (retval != RIG_OK) { return retval; }
++
++        if (abort_on_stop && rgo_one_stop_requested(rig)) { return -RIG_ERJCTED; }
++
++        if (keyer_busy) { cw = 1; }
++
++        if (transmitting || keyer_busy)
++        {
++            if (!wait_for_end || wait_ms >= (cw ? 60000 : 3000))
++            {
++                return -RIG_ETIMEOUT;
++            }
++
++            quiet_ms = 0;
++        }
++
++        if (need_ms == 0 && (cw || transmitting))
++        {
++            char buf[10];
++            int wpm;
++
++            retval = kenwood_safe_transaction(rig, "KS", buf, sizeof(buf), 5);
++
++            if (retval != RIG_OK) { return retval; }
++
++            wpm = atoi(buf + 2);
++            need_ms = 3 * 7 * 1200 / (wpm < 5 ? 5 : wpm);
++        }
++
++        if (!transmitting && !keyer_busy)
++        {
++            if (quiet_ms >= need_ms) { break; }
++
++            quiet_ms += 50;
++        }
++
++        hl_usleep(50 * 1000);
++    }
++
++    rgo_one_mark_cw(rig, 0);
++    return RIG_OK;
++}
++
++/*
++ * Select RX and TX VFO (0/1 each) and verify the result.
++ *
++ * Never done while the rig transmits or has CW text pending: the TX VFO
++ * would change under a running transmission, possibly to one in SSB.
++ */
++static int rgo_one_apply_rxtx(RIG *rig, int rx, int tx)
++{
++    char cmd[8];
++    int cur_rx, cur_tx;
++    int retval;
++
++    retval = rgo_one_read_rxtx(rig, &cur_rx, &cur_tx);
++
++    if (retval != RIG_OK) { return retval; }
++
++    if (cur_rx == rx && cur_tx == tx) { return RIG_OK; }
++
++    retval = rgo_one_wait_idle(rig, 0, 0);
++
++    if (retval != RIG_OK && retval != -RIG_ETIMEOUT) { return retval; }
++
++    if (retval == -RIG_ETIMEOUT)
++    {
++        rig_debug(RIG_DEBUG_ERR, "%s: refusing VFO change while transmitting\n",
++                  __func__);
++        return -RIG_ERJCTED;
++    }
++
++    if (cur_rx != rx)
++    {
++        /* FR is ignored in split, so leave split first */
++        if (cur_rx != RGOONE_MEM && cur_tx != cur_rx)
++        {
++            SNPRINTF(cmd, sizeof(cmd), "FT%d", cur_rx);
++            retval = kenwood_transaction(rig, cmd, NULL, 0);
++
++            if (retval != RIG_OK) { return retval; }
++        }
++
++        SNPRINTF(cmd, sizeof(cmd), "FR%d", rx);
++        retval = kenwood_transaction(rig, cmd, NULL, 0);
++
++        if (retval != RIG_OK) { return retval; }
++
++        cur_tx = rx;
++    }
++
++    if (cur_tx != tx)
++    {
++        SNPRINTF(cmd, sizeof(cmd), "FT%d", tx);
++        retval = kenwood_transaction(rig, cmd, NULL, 0);
++
++        if (retval != RIG_OK) { return retval; }
++    }
++
++    retval = rgo_one_read_rxtx(rig, &cur_rx, &cur_tx);
++
++    if (retval != RIG_OK) { return retval; }
++
++    if (cur_rx != rx || cur_tx != tx)
++    {
++        rig_debug(RIG_DEBUG_ERR,
++                  "%s: requested FR%d FT%d, rig reports FR%d FT%d\n",
++                  __func__, rx, tx, cur_rx, cur_tx);
++        return -RIG_EPROTO;
++    }
++
++    return RIG_OK;
++}
++
++/*
++ * The frontend serves requests for a VFO other than the current one by
++ * calling set_vfo(), the function itself and set_vfo() back. current_vfo
++ * does not change during that sequence, which is how it is recognised here.
++ */
++static int rgo_one_is_other_vfo(RIG *rig, vfo_t vfo)
++{
++    int idx = rgo_one_vfo_index(vfo);
++
++    return idx >= 0 && idx != rgo_one_vfo_index(STATE(rig)->current_vfo);
++}
++
++/* MD/BW act on the RX VFO only: make sure it is the one that is meant */
++static int rgo_one_check_mode_vfo(RIG *rig, vfo_t vfo)
++{
++    int rx, tx, retval;
++
++    if (!rgo_one_is_other_vfo(rig, vfo)) { return RIG_OK; }
++
++    retval = rgo_one_read_rxtx(rig, &rx, &tx);
++
++    if (retval != RIG_OK) { return retval; }
++
++    return rx == rgo_one_vfo_index(vfo) ? RIG_OK : -RIG_ENTARGET;
++}
++
++static int rgo_one_set_vfo(RIG *rig, vfo_t vfo)
++{
++    int idx = rgo_one_vfo_index(vfo);
++    int rx, tx, retval;
++
++    ENTERFUNC;
++
++    if (!rgo_one_has_fw111(rig)) { RETURNFUNC(kenwood_set_vfo(rig, vfo)); }
++
++    if (vfo == RIG_VFO_CURR) { RETURNFUNC(RIG_OK); }
++
++    if (vfo != RIG_VFO_MEM && idx < 0) { RETURNFUNC(-RIG_EINVAL); }
++
++    retval = rgo_one_read_rxtx(rig, &rx, &tx);
++
++    if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++    if (vfo == RIG_VFO_MEM)
++    {
++        int transmitting, keyer_busy;
++
++        if (rx == RGOONE_MEM) { RETURNFUNC(RIG_OK); }
++
++        /* leaves split, which would block FR2; also checks for TX */
++        retval = rgo_one_apply_rxtx(rig, rx, rx);
++
++        if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++        retval = rgo_one_read_busy(rig, &transmitting, &keyer_busy);
++
++        if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++        if (transmitting || keyer_busy) { RETURNFUNC(-RIG_ERJCTED); }
++
++        retval = kenwood_transaction(rig, "FR2", NULL, 0);
++
++        if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++        retval = rgo_one_read_rxtx(rig, &rx, &tx);
++
++        if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++        RETURNFUNC(rx == RGOONE_MEM ? RIG_OK : -RIG_ERJCTED);
++    }
++
++    /* keep split: the other VFO becomes the TX VFO */
++    if (rx != RGOONE_MEM && tx != rx)
++    {
++        RETURNFUNC(rgo_one_apply_rxtx(rig, idx, 1 - idx));
++    }
++
++    RETURNFUNC(rgo_one_apply_rxtx(rig, idx, idx));
++}
++
++static int rgo_one_get_vfo(RIG *rig, vfo_t *vfo)
++{
++    int rx, tx, retval;
++
++    ENTERFUNC;
++
++    if (!rgo_one_has_fw111(rig)) { RETURNFUNC(kenwood_get_vfo_if(rig, vfo)); }
++
++    retval = rgo_one_read_rxtx(rig, &rx, &tx);
++
++    if (retval == RIG_OK) { *vfo = rgo_one_index_vfo(rx); }
++
++    RETURNFUNC(retval);
++}
++
++static int rgo_one_set_split_vfo(RIG *rig, vfo_t vfo, split_t split,
++                                 vfo_t tx_vfo)
++{
++    struct kenwood_priv_data *priv = STATE(rig)->priv;
++    int rx = rgo_one_vfo_index(vfo);
++    int tx = rgo_one_vfo_index(tx_vfo);
++    int retval;
++
++    ENTERFUNC;
++
++    if (!rgo_one_has_fw111(rig))
++    {
++        RETURNFUNC(kenwood_set_split_vfo(rig, vfo, split, tx_vfo));
++    }
++
++    if (rx < 0)
++    {
++        int cur_tx;
++
++        if (vfo != RIG_VFO_CURR) { RETURNFUNC(-RIG_EINVAL); }
++
++        retval = rgo_one_read_rxtx(rig, &rx, &cur_tx);
++
++        if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++        if (rx == RGOONE_MEM) { RETURNFUNC(-RIG_ERJCTED); }
++    }
++
++    if (split == RIG_SPLIT_OFF) { tx = rx; }
++    else if (tx < 0 || tx == rx) { RETURNFUNC(-RIG_EINVAL); }
++
++    retval = rgo_one_apply_rxtx(rig, rx, tx);
++
++    if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++    STATE(rig)->current_vfo = rgo_one_index_vfo(rx);
++    priv->split = split;
++    priv->tx_vfo = rgo_one_index_vfo(tx);
++
++    RETURNFUNC(RIG_OK);
++}
++
++static int rgo_one_get_split_vfo(RIG *rig, vfo_t vfo, split_t *split,
++                                 vfo_t *tx_vfo)
++{
++    struct kenwood_priv_data *priv = STATE(rig)->priv;
++    int rx, tx, retval;
++
++    ENTERFUNC;
++
++    if (!rgo_one_has_fw111(rig))
++    {
++        RETURNFUNC(kenwood_get_split_vfo_if(rig, vfo, split, tx_vfo));
++    }
++
++    retval = rgo_one_read_rxtx(rig, &rx, &tx);
++
++    if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++    /* memory mode has no VFO split */
++    if (rx == RGOONE_MEM) { tx = rx; }
++
++    *split = rx == tx ? RIG_SPLIT_OFF : RIG_SPLIT_ON;
++    *tx_vfo = rgo_one_index_vfo(tx);
++    priv->split = *split;
++    priv->tx_vfo = *tx_vfo;
++
++    RETURNFUNC(RIG_OK);
++}
++
++/*
++ * rgo_one_get_mode
++ *
++ * FW 1.11+: the width is read from the rig. With the IF filter switched off,
++ * BW reports the width of the roofing filter that is fitted.
++ */
++static int rgo_one_get_mode(RIG *rig, vfo_t vfo, rmode_t *mode,
++                            pbwidth_t *width)
++{
++    char buf[20];
++    int retval, fil, hz;
++
++    ENTERFUNC;
++
++    if (!rgo_one_has_fw111(rig))
++    {
++        RETURNFUNC(kenwood_get_mode(rig, vfo, mode, width));
++    }
++
++    retval = rgo_one_check_mode_vfo(rig, vfo);
++
++    if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++    retval = rgo_one_read_live_mode(rig, mode);
++
++    if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++    retval = kenwood_safe_transaction(rig, "BW", buf, sizeof(buf), 7);
++
++    if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++    if (sscanf(buf, "BW%1d%4d", &fil, &hz) != 2) { RETURNFUNC(-RIG_EPROTO); }
++
++    *width = hz;
++    RETURNFUNC(RIG_OK);
++}
++
++/*
++ * rgo_one_set_mode_fw111
++ *
++ * Mode and width for FW 1.11+. kenwood_set_mode() is not usable here: in
++ * split with TX on B it returns early without sending anything.
++ *
++ * RIG_PASSBAND_NORMAL switches the IF filter off (roofing filter only),
++ * RIG_PASSBAND_NOCHANGE leaves it alone. The rig rounds to the nearest of its
++ * steps 240, 360, 540, 640, 800, 1000, 1200, 1400, 1660, 2040 Hz (measured
++ * with FW 1.11) and switches the filter off above that, so a different width
++ * in the readback is not an error.
++ * The mode itself is verified by the caller.
++ */
++static int rgo_one_set_mode_fw111(RIG *rig, vfo_t vfo, rmode_t mode,
++                                  pbwidth_t width)
++{
++    rmode_t live_mode, rig_mode = mode;
++    char cmd[12], buf[20];
++    int retval, kmode;
++
++    retval = rgo_one_check_mode_vfo(rig, vfo);
++
++    if (retval != RIG_OK) { return retval; }
++
++    /* same PKT->RTTY remapping as kenwood_set_mode() applies for emulations */
++    if (mode == RIG_MODE_PKTLSB) { rig_mode = RIG_MODE_RTTY; }
++
++    if (mode == RIG_MODE_PKTUSB) { rig_mode = RIG_MODE_RTTYR; }
++
++    kmode = rmode2kenwood(rig_mode, kenwood_caps(rig)->mode_table);
++
++    if (kmode < 0 || kmode > 9) { return -RIG_EINVAL; }
++
++    retval = rgo_one_read_live_mode(rig, &live_mode);
++
++    if (retval != RIG_OK) { return retval; }
++
++    if (live_mode != mode)
++    {
++        SNPRINTF(cmd, sizeof(cmd), "MD%d", kmode);
++        retval = kenwood_transaction(rig, cmd, NULL, 0);
++
++        if (retval != RIG_OK) { return retval; }
++    }
++
++    if (width == RIG_PASSBAND_NOCHANGE) { return RIG_OK; }
++
++    if (width < 0) { return -RIG_EINVAL; }
++
++    if (width == RIG_PASSBAND_NORMAL)
++    {
++        SNPRINTF(cmd, sizeof(cmd), "BW00000");
++    }
++    else
++    {
++        SNPRINTF(cmd, sizeof(cmd), "BW1%04d", width > 9999 ? 9999 : (int) width);
++    }
++
++    retval = kenwood_transaction(rig, cmd, NULL, 0);
++
++    if (retval != RIG_OK) { return retval; }
++
++    retval = kenwood_safe_transaction(rig, "BW", buf, sizeof(buf), 7);
++
++    if (retval != RIG_OK) { return retval; }
++
++    rig_debug(RIG_DEBUG_VERBOSE, "%s: sent %s, rig reports %s\n", __func__,
++              cmd, buf);
++
++    return RIG_OK;
++}
++
++/*
++ * rgo_one_check_cw_tx
++ *
++ * Safety net for everything that keys CW without going through PTT: RIG_OK
++ * only if the rig is confirmed, right now, to transmit in CW or CWR.
++ *
++ * MD reports the RX VFO, but in split the transmission goes out on the TX
++ * VFO, which may be in SSB. CAT has no way to read the mode of the other
++ * VFO, so switch to it briefly, read MD and switch back. That is only
++ * possible while the rig does not transmit; wait for a running CW message
++ * to end first (long texts arrive here in several parts). Any doubt means
++ * refusal. The RX VFO has to be in CW as well.
++ *
++ * abort_on_stop: give up waiting as soon as rig_stop_morse() is called.
++ */
++static int rgo_one_check_cw_tx(RIG *rig, vfo_t vfo, int abort_on_stop)
++{
++    rmode_t mode = RIG_MODE_NONE;
++    int rx, tx, tries;
++    int retval, retval2;
++
++    retval = rgo_one_check_cw_mode(rig);
++
++    if (retval != RIG_OK) { return retval; }
++
++    /* no split before FW 1.11 */
++    if (!rgo_one_has_fw111(rig)) { return RIG_OK; }
++
++    /* the frontend would switch the VFO back while the message is sent */
++    if (rgo_one_is_other_vfo(rig, vfo))
++    {
++        rig_debug(RIG_DEBUG_ERR, "%s: refusing -- %s is not the current VFO\n",
++                  __func__, rig_strvfo(vfo));
++        return -RIG_EINVAL;
++    }
++
++    retval = rgo_one_read_rxtx(rig, &rx, &tx);
++
++    if (retval != RIG_OK) { return retval; }
++
++    if (rx == tx || (rx == RGOONE_MEM && tx == RGOONE_NOTX)) { return RIG_OK; }
++
++    if (rx == RGOONE_MEM || tx == RGOONE_MEM)
++    {
++        rig_debug(RIG_DEBUG_ERR,
++                  "%s: refusing -- TX mode of a split memory channel is unknown\n",
++                  __func__);
++        return -RIG_EINVAL;
++    }
++
++    retval = rgo_one_wait_idle(rig, 1, abort_on_stop);
++
++    if (retval == -RIG_ETIMEOUT)
++    {
++        rig_debug(RIG_DEBUG_ERR,
++                  "%s: refusing -- TX mode cannot be checked in split while transmitting\n",
++                  __func__);
++        return -RIG_EINVAL;
++    }
++
++    if (retval != RIG_OK) { return retval; }
++
++    mode = RIG_MODE_NONE;
++    retval = rgo_one_apply_rxtx(rig, tx, tx);
++
++    if (retval == RIG_OK) { retval = rgo_one_read_live_mode(rig, &mode); }
++
++    /* restore even after an error; retry if somebody keys the rig right now */
++    for (tries = 0; tries < 60; tries++)
++    {
++        retval2 = rgo_one_apply_rxtx(rig, rx, tx);
++
++        if (retval2 != -RIG_ERJCTED) { break; }
++
++        hl_usleep(50 * 1000);
++    }
++
++    if (retval != RIG_OK || retval2 != RIG_OK)
++    {
++        rig_debug(RIG_DEBUG_ERR, "%s: refusing -- could not check the TX VFO: %s\n",
++                  __func__, rigerror(retval != RIG_OK ? retval : retval2));
++        return -RIG_EINVAL;
++    }
++
++    if ((mode & (RIG_MODE_CW | RIG_MODE_CWR)) == 0)
++    {
++        rig_debug(RIG_DEBUG_ERR,
++                  "%s: refusing -- split, TX VFO is in %s, not CW/CWR\n",
++                  __func__, rig_strrmode(mode));
++        return -RIG_EINVAL;
++    }
++
++    return RIG_OK;
++}
++
++/*
 + * rgo_one_set_mode
 + *
 + * Safety net: RGO MD is a fire-and-forget set command (no confirmation
@@ -3084,36 +3427,16 @@ index 000000000..9f14549f3
 +static int rgo_one_set_mode(RIG *rig, vfo_t vfo, rmode_t mode, pbwidth_t width)
 +{
 +    int retval;
-+    rmode_t confirmed_mode = RIG_MODE_NONE;
 +
 +    ENTERFUNC;
 +
-+    retval = kenwood_set_mode(rig, vfo, mode, width);
++    retval = rgo_one_has_fw111(rig)
++             ? rgo_one_set_mode_fw111(rig, vfo, mode, width)
++             : kenwood_set_mode(rig, vfo, mode, width);
 +
-+    if (retval != RIG_OK)
-+    {
-+        RETURNFUNC(retval);
-+    }
++    if (retval == RIG_OK) { retval = rgo_one_verify_mode(rig, mode); }
 +
-+    retval = rgo_one_read_live_mode(rig, &confirmed_mode);
-+
-+    if (retval != RIG_OK)
-+    {
-+        rig_debug(RIG_DEBUG_ERR,
-+                  "%s: mode set to %s but could not verify by readback: %s\n",
-+                  __func__, rig_strrmode(mode), rigerror(retval));
-+        RETURNFUNC(retval);
-+    }
-+
-+    if (confirmed_mode != mode)
-+    {
-+        rig_debug(RIG_DEBUG_ERR,
-+                  "%s: mode verification failed -- requested %s, rig reports %s\n",
-+                  __func__, rig_strrmode(mode), rig_strrmode(confirmed_mode));
-+        RETURNFUNC(-RIG_EPROTO);
-+    }
-+
-+    RETURNFUNC(RIG_OK);
++    RETURNFUNC(retval);
 +}
 +
 +/*
@@ -3121,6 +3444,7 @@ index 000000000..9f14549f3
 + *
 + * kenwood_set_ptt sends bare "TX;" for RIG_PTT_ON, but the RGO ONE
 + * requires a P1 parameter. TX; without P1 is not accepted by the rig.
++ * Used for V1-V5 as well, where only TX0 and RX are confirmed.
 + * Documented TX modes: TX0 (normal/mic), TX2 (tune). TX1 is not in the
 + * CAT manual -- RIG_PTT_ON_DATA is mapped to TX0 for maximum compatibility
 + * with logging and digital mode software (WSJT-X, fldigi, etc.).
@@ -3133,7 +3457,7 @@ index 000000000..9f14549f3
 + * mode right now. Callers (e.g. test scripts) are still responsible for
 + * verifying the *correct* mode via rig_get_mode() before every TX.
 + */
-+static int rgo_one_set_ptt(RIG *rig, vfo_t vfo, ptt_t ptt)
++int rgo_one_set_ptt(RIG *rig, vfo_t vfo, ptt_t ptt)
 +{
 +    const char *cmd;
 +    int retval;
@@ -3193,44 +3517,96 @@ index 000000000..9f14549f3
 + * already refuses non-CW/CWR modes, but via rig_get_mode(), which may serve
 + * a cached value up to 500ms old instead of a live read. Re-verify live,
 + * immediately before keying -- CW must never be keyed unless the rig is
-+ * confirmed, right now, to be in CW or CWR.
++ * confirmed, right now, to be in CW or CWR (in split: on both VFOs, see
++ * rgo_one_check_cw_tx).
++ *
++ * The rig is locked while this runs, so rig_stop_morse() would have to sit
++ * out every wait for the keyer buffer. Wait here instead of inside
++ * kenwood_send_morse() and give up on a stop request. Not with -RIG_EINVAL:
++ * the caller would then also drop text queued after the stop.
 + */
 +static int rgo_one_send_morse(RIG *rig, vfo_t vfo, const char *msg)
 +{
-+    rmode_t cur_mode = RIG_MODE_NONE;
-+    int retval;
++    int transmitting, keyer_busy;
++    int retval, wait_ms;
 +
 +    ENTERFUNC;
 +
-+    retval = rgo_one_read_live_mode(rig, &cur_mode);
-+
-+    if (retval != RIG_OK)
++    for (wait_ms = 0; ; wait_ms += 50)
 +    {
-+        rig_debug(RIG_DEBUG_ERR,
-+                  "%s: refusing CW keying -- could not read current mode: %s\n",
-+                  __func__, rigerror(retval));
-+        RETURNFUNC(retval);
++        retval = rgo_one_read_busy(rig, &transmitting, &keyer_busy);
++
++        if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++        if (rgo_one_stop_requested(rig)) { RETURNFUNC(-RIG_ERJCTED); }
++
++        if (!keyer_busy) { break; }
++
++        /* the caller holds the rig lock: never wait forever. EINVAL makes
++         * the morse thread drop the text instead of trying again. */
++        if (wait_ms >= 60000)
++        {
++            rig_debug(RIG_DEBUG_ERR, "%s: CW buffer stays full, text dropped\n",
++                      __func__);
++            RETURNFUNC(-RIG_EINVAL);
++        }
++
++        hl_usleep(50 * 1000);
 +    }
 +
-+    if ((cur_mode & (RIG_MODE_CW | RIG_MODE_CWR)) == 0)
-+    {
-+        rig_debug(RIG_DEBUG_ERR,
-+                  "%s: refusing CW keying -- rig is in %s, not CW/CWR\n",
-+                  __func__, rig_strrmode(cur_mode));
-+        RETURNFUNC(-RIG_EINVAL);
-+    }
++    /* after the wait: the mode has to be right at the moment of keying */
++    retval = rgo_one_check_cw_tx(rig, vfo, 1);
 +
++    if (retval != RIG_OK) { RETURNFUNC(retval); }
++
++    rgo_one_mark_cw(rig, 1);
 +    RETURNFUNC(kenwood_send_morse(rig, vfo, msg));
++}
++
++/*
++ * rgo_one_stop_morse
++ *
++ * "KY" with 24 spaces stops the message (CAT manual). kenwood_stop_morse()
++ * sends "KY0", which this rig ignores, and RX does not stop it either
++ * (both measured with FW 1.11). Outside CW use PB0 instead, which was
++ * measured to stop KY text as well: never send KY unless in CW, not even
++ * a blank one. Stopping is always allowed, also if the mode is unknown.
++ */
++static int rgo_one_stop_morse(RIG *rig, vfo_t vfo)
++{
++    rmode_t mode = RIG_MODE_NONE;
++    char buf[32];
++    int retval, wait_ms;
++
++    ENTERFUNC;
++
++    if (rgo_one_read_live_mode(rig, &mode) == RIG_OK
++            && (mode & (RIG_MODE_CW | RIG_MODE_CWR)) != 0)
++    {
++        SNPRINTF(buf, sizeof(buf), "KY %-24s", "");
++        retval = kenwood_transaction(rig, buf, NULL, 0);
++    }
++    else
++    {
++        retval = kenwood_transaction(rig, "PB0", NULL, 0);
++    }
++
++    /* An idle morse thread clears the stop flag within 100 ms. Wait for that,
++     * or text queued right after this stop would be dropped as well. If the
++     * flag stays, the thread is waiting for our lock with old text in hand;
++     * send_morse then has to see the flag and drop that text. */
++    for (wait_ms = 0; wait_ms < 200 && rgo_one_stop_requested(rig); wait_ms += 10)
++    {
++        hl_usleep(10 * 1000);
++    }
++
++    RETURNFUNC(retval);
 +}
 +
 +/*
 + * rgo_one_send_voice_mem / rgo_one_stop_voice_mem
 + *
 + * RGO PB command: plays back stored CW/SSB memory messages (channels 1-4).
-+ * Not previously wired to the Hamlib API at all -- only reachable via raw
-+ * CAT, with zero protection (not even the weak cache-based check
-+ * rig_send_morse() has for live CW keying).
-+ *
 + * The CAT manual documents PB as playing "CW/SSB memory messages" from the
 + * same four channels -- there is no way via CAT to know which type of
 + * content is stored in a given channel. Given that keying CW in the wrong
@@ -3244,7 +3620,6 @@ index 000000000..9f14549f3
 +static int rgo_one_send_voice_mem(RIG *rig, vfo_t vfo, int ch)
 +{
 +    char buf[8];
-+    rmode_t cur_mode = RIG_MODE_NONE;
 +    int retval;
 +
 +    ENTERFUNC;
@@ -3254,25 +3629,12 @@ index 000000000..9f14549f3
 +        RETURNFUNC(-RIG_EINVAL);
 +    }
 +
-+    retval = rgo_one_read_live_mode(rig, &cur_mode);
++    /* the channel content type (CW or voice) cannot be verified via CAT */
++    retval = rgo_one_check_cw_tx(rig, vfo, 0);
 +
-+    if (retval != RIG_OK)
-+    {
-+        rig_debug(RIG_DEBUG_ERR,
-+                  "%s: refusing memory message playback -- could not read current mode: %s\n",
-+                  __func__, rigerror(retval));
-+        RETURNFUNC(retval);
-+    }
++    if (retval != RIG_OK) { RETURNFUNC(retval); }
 +
-+    if ((cur_mode & (RIG_MODE_CW | RIG_MODE_CWR)) == 0)
-+    {
-+        rig_debug(RIG_DEBUG_ERR,
-+                  "%s: refusing memory message playback -- rig is in %s, not CW/CWR "
-+                  "(channel content type cannot be verified via CAT)\n",
-+                  __func__, rig_strrmode(cur_mode));
-+        RETURNFUNC(-RIG_EINVAL);
-+    }
-+
++    rgo_one_mark_cw(rig, 1);
 +    SNPRINTF(buf, sizeof(buf), "PB%d", ch);
 +    RETURNFUNC(kenwood_transaction(rig, buf, NULL, 0));
 +}
@@ -3299,6 +3661,12 @@ index 000000000..9f14549f3
 +
 +    if (op == RIG_OP_TUNE)
 +    {
++        /* the frontend would switch the VFO back while the rig is tuning */
++        if (rgo_one_has_fw111(rig) && rgo_one_is_other_vfo(rig, vfo))
++        {
++            RETURNFUNC(-RIG_EINVAL);
++        }
++
 +        RETURNFUNC(kenwood_transaction(rig, "TX2", NULL, 0));
 +    }
 +
@@ -3389,10 +3757,10 @@ index 000000000..9f14549f3
 + *
 + * Read RIT/XIT offset from IF command response (TS-480 compatible format).
 + */
-+static int rgo_one_get_rit(RIG *rig, vfo_t vfo, shortfreq_t *rit)
++int rgo_one_get_rit(RIG *rig, vfo_t vfo, shortfreq_t *rit)
 +{
 +    int retval;
-+    char buf[7];
++    char buf[6];
 +    struct kenwood_priv_data *priv = STATE(rig)->priv;
 +
 +    ENTERFUNC;
@@ -3410,8 +3778,7 @@ index 000000000..9f14549f3
 +    }
 +
 +    memcpy(buf, &priv->info[18], 5);
-+
-+    buf[6] = '\0';
++    buf[5] = '\0';
 +    *rit = atoi(buf);
 +
 +    RETURNFUNC(RIG_OK);
@@ -3493,30 +3860,12 @@ index 000000000..9f14549f3
 + */
 +static int rgo_one_get_mem(RIG *rig, vfo_t vfo, int *ch)
 +{
-+    char ackbuf[16];
-+    int retval;
-+    int channel;
-+
 +    ENTERFUNC;
-+
-+    retval = kenwood_safe_transaction(rig, "MC", ackbuf, sizeof(ackbuf), 5);
-+
-+    if (retval != RIG_OK)
-+    {
-+        RETURNFUNC(retval);
-+    }
-+
-+    if (sscanf(ackbuf, "MC%d", &channel) != 1)
-+    {
-+        RETURNFUNC(-RIG_EPROTO);
-+    }
-+
-+    *ch = channel;
-+    RETURNFUNC(RIG_OK);
++    RETURNFUNC(rgo_one_read_int(rig, "MC", 5, 2, ch));
 +}
 +
 +/*
-+ * RGO MR/MW memory channel format (CAT manual v1.03):
++ * RGO MR/MW memory channel format (CAT manual 1.05):
 + *
 + *   MR[P1][P2][CH][FREQ][MODE][STEP][NB][PRE][ATT][AGC][FIL]
 + *
@@ -3533,7 +3882,7 @@ index 000000000..9f14549f3
 + *   FIL  1 char   0/1
 + *
 + *   Total response: 24 chars (without ';').
-+ *   Empty channel: FREQ field is all zeros -> -RIG_ENAVAIL.
++ *   Empty channel: no answer (FW >= 1.09) or FREQ all zeros (older FW).
 + *   MW has no response (write-only).
 + *   Split: TX slot (P1=1) freq != 0 and != RX freq -> RIG_SPLIT_ON.
 + */
@@ -3570,6 +3919,16 @@ index 000000000..9f14549f3
 +    }
 +}
 +
++/* FREQ field of an MR answer */
++static freq_t rgo_one_mr_freq(const char *buf)
++{
++    char fstr[12];
++
++    memcpy(fstr, buf + 6, 11);
++    fstr[11] = '\0';
++    return (freq_t) atoll(fstr);
++}
++
 +/*
 + * rgo_one_read_mr_slot
 + *
@@ -3583,7 +3942,6 @@ index 000000000..9f14549f3
 +{
 +    char cmd[16];
 +    char buf[32];
-+    char fstr[12];
 +    int retval;
 +
 +    SNPRINTF(cmd, sizeof(cmd), "MR%d0%02d", slot, ch);
@@ -3606,9 +3964,7 @@ index 000000000..9f14549f3
 +        return -RIG_EPROTO;
 +    }
 +
-+    memcpy(fstr, buf + 6, 11);
-+    fstr[11] = '\0';
-+    *freq = (freq_t) atoll(fstr);
++    *freq = rgo_one_mr_freq(buf);
 +    *mode_digit = buf[17] - '0';
 +
 +    return RIG_OK;
@@ -3628,7 +3984,6 @@ index 000000000..9f14549f3
 +{
 +    char cmd[16];
 +    char buf[32];
-+    char fstr[12];
 +    int retval, ch;
 +    freq_t rx_freq, tx_freq;
 +
@@ -3650,9 +4005,7 @@ index 000000000..9f14549f3
 +        RETURNFUNC(retval);
 +
 +    /* Empty channel: all-zero frequency field */
-+    memcpy(fstr, buf + 6, 11);
-+    fstr[11] = '\0';
-+    rx_freq = (freq_t) atoll(fstr);
++    rx_freq = rgo_one_mr_freq(buf);
 +
 +    if (rx_freq == 0)
 +        RETURNFUNC(-RIG_ENAVAIL);
@@ -3687,8 +4040,7 @@ index 000000000..9f14549f3
 +    if (retval != RIG_OK)
 +        RETURNFUNC(retval);
 +
-+    memcpy(fstr, buf + 6, 11);
-+    tx_freq = (freq_t) atoll(fstr);
++    tx_freq = rgo_one_mr_freq(buf);
 +
 +    if (tx_freq != 0 && tx_freq != rx_freq)
 +    {
@@ -3707,33 +4059,63 @@ index 000000000..9f14549f3
 +    /* read_only=0: activate channel on rig */
 +    if (!read_only)
 +    {
-+        char mc[10];
-+        SNPRINTF(mc, sizeof(mc), "MC0%02d", ch);
-+        retval = kenwood_transaction(rig, mc, NULL, 0);
-+
-+        if (retval != RIG_OK)
-+            RETURNFUNC(retval);
++        RETURNFUNC(rgo_one_set_mem(rig, vfo, ch));
 +    }
 +
 +    RETURNFUNC(RIG_OK);
 +}
 +
 +/*
++ * rgo_one_write_mw_slot
++ *
++ * Writes one slot (0 = RX, 1 = TX) of a memory channel. MW has no response,
++ * and FW 1.10 and 1.11 silently ignore it while the rig is in memory mode, so
++ * the slot is read back via MR. A mismatch of frequency or mode is reported
++ * as -RIG_ERJCTED.
++ *
++ * flags: the digits NB, PRE, ATT. FIL has no place in channel_t, always 0.
++ */
++static int rgo_one_write_mw_slot(RIG *rig, int slot, int ch, freq_t freq,
++                                 int mode_digit, int step, const char *flags,
++                                 int agc)
++{
++    char buf[64];
++    freq_t rb_freq;
++    int rb_mode, retval;
++
++    SNPRINTF(buf, sizeof(buf), "MW%d0%02d%011lld%d%d%s%d0", slot, ch,
++             (long long) freq, mode_digit, step, flags, agc);
++    retval = kenwood_transaction(rig, buf, NULL, 0);
++
++    if (retval != RIG_OK) { return retval; }
++
++    retval = rgo_one_read_mr_slot(rig, slot, ch, &rb_freq, &rb_mode);
++
++    if (retval != RIG_OK) { return retval; }
++
++    if ((long long) rb_freq != (long long) freq || rb_mode != mode_digit)
++    {
++        rig_debug(RIG_DEBUG_ERR, "%s: channel %d %s slot not written "
++                  "(read back %.0f Hz mode %d) - rig in memory mode?\n",
++                  __func__, ch, slot ? "TX" : "RX", rb_freq, rb_mode);
++        return -RIG_ERJCTED;
++    }
++
++    return RIG_OK;
++}
++
++/*
 + * rgo_one_set_channel
 + *
-+ * Writes memory channel data via MW command.
-+ * Always writes both RX slot (P1=0) and TX slot (P1=1).
-+ * For non-split: TX slot freq = RX freq.  Writing TX freq=0 causes the
++ * Writes memory channel data via MW command, always both slots. Without
++ * split the TX slot repeats the RX frequency: writing TX freq=0 causes the
 + * firmware to delete the channel entirely (observed behaviour).
-+ * MW has no response from the rig.  FW 1.10 (CAT manual 1.04) silently
-+ * ignores MW while the rig is in memory mode, so each slot is read back via
-+ * MR and a mismatch of frequency or mode is reported as -RIG_ERJCTED.
 + */
 +static int rgo_one_set_channel(RIG *rig, vfo_t vfo, const channel_t *chan)
 +{
-+    char buf[64];
-+    int ch, rx_mode, tx_mode, agc, tx_agc, step, retval, rb_mode;
-+    freq_t tx_freq, rb_freq;
++    char flags[4];
++    int ch, rx_mode, tx_mode, agc, step, retval;
++    freq_t tx_freq;
 +
 +    ENTERFUNC;
 +
@@ -3745,92 +4127,41 @@ index 000000000..9f14549f3
 +    if (ch < 0 || ch > 99)
 +        RETURNFUNC(-RIG_EINVAL);
 +
-+    rx_mode = rgo_mode_to_digit(chan->mode);
-+
-+    /* AGC: P10 = 2(fast) or 3(slow) */
++    /* AGC: 2 = fast, 3 = slow */
 +    agc = (chan->levels[rig_setting2idx(RIG_LEVEL_AGC)].i == RIG_AGC_SLOW) ? 3 : 2;
 +
-+    /* Tuning step: map Hz -> P6 digit */
++    /* Tuning step: map Hz to the STEP digit */
 +    if      (chan->tuning_step >= 1000) step = 3;
 +    else if (chan->tuning_step >= 100)  step = 2;
 +    else if (chan->tuning_step >= 10)   step = 1;
 +    else                                step = 0;
 +
-+    /* MW P1=0: RX slot */
-+    SNPRINTF(buf, sizeof(buf), "MW00%02d%011lld%d%d%d%d%d%d%d",
-+             ch,
-+             (long long) chan->freq,
-+             rx_mode,
-+             step,
-+             (chan->funcs & RIG_FUNC_NB)                          ? 1 : 0,
-+             chan->levels[rig_setting2idx(RIG_LEVEL_PREAMP)].i    ? 1 : 0,
-+             chan->levels[rig_setting2idx(RIG_LEVEL_ATT)].i       ? 1 : 0,
-+             agc,
-+             0);    /* FIL: not stored in channel_t */
++    flags[0] = (chan->funcs & RIG_FUNC_NB) ? '1' : '0';
++    flags[1] = chan->levels[rig_setting2idx(RIG_LEVEL_PREAMP)].i ? '1' : '0';
++    flags[2] = chan->levels[rig_setting2idx(RIG_LEVEL_ATT)].i ? '1' : '0';
++    flags[3] = '\0';
 +
-+    retval = kenwood_transaction(rig, buf, NULL, 0);
++    tx_freq = chan->freq;
++    rx_mode = tx_mode = rgo_mode_to_digit(chan->mode);
 +
-+    if (retval != RIG_OK)
-+        RETURNFUNC(retval);
-+
-+    retval = rgo_one_read_mr_slot(rig, 0, ch, &rb_freq, &rb_mode);
-+
-+    if (retval != RIG_OK)
-+        RETURNFUNC(retval);
-+
-+    if ((long long) rb_freq != (long long) chan->freq || rb_mode != rx_mode)
-+    {
-+        rig_debug(RIG_DEBUG_ERR, "%s: channel %d RX slot not written "
-+                  "(read back %.0f Hz mode %d) - rig in memory mode?\n",
-+                  __func__, ch, rb_freq, rb_mode);
-+        RETURNFUNC(-RIG_ERJCTED);
-+    }
-+
-+    /* MW P1=1: TX slot */
 +    if (chan->split == RIG_SPLIT_ON && chan->tx_freq > 0)
 +    {
 +        tx_freq = chan->tx_freq;
-+        tx_mode = rgo_mode_to_digit(chan->tx_mode != RIG_MODE_NONE
-+                                    ? chan->tx_mode : chan->mode);
-+        tx_agc  = agc;
-+    }
-+    else
-+    {
-+        /* Not split: TX slot mirrors RX freq.  Writing TX freq=0 would
-+         * cause the firmware to delete the channel (observed). */
-+        tx_freq = chan->freq;
-+        tx_mode = rx_mode;
-+        tx_agc  = agc;
++
++        if (chan->tx_mode != RIG_MODE_NONE)
++        {
++            tx_mode = rgo_mode_to_digit(chan->tx_mode);
++        }
 +    }
 +
-+    SNPRINTF(buf, sizeof(buf), "MW10%02d%011lld%d%d%d%d%d%d%d",
-+             ch,
-+             (long long) tx_freq,
-+             tx_mode,
-+             step,
-+             0, 0, 0,   /* NB, PRE, ATT */
-+             tx_agc,
-+             0);        /* FIL */
-+
-+    retval = kenwood_transaction(rig, buf, NULL, 0);
++    retval = rgo_one_write_mw_slot(rig, 0, ch, chan->freq, rx_mode, step, flags,
++                                   agc);
 +
 +    if (retval != RIG_OK)
 +        RETURNFUNC(retval);
 +
-+    retval = rgo_one_read_mr_slot(rig, 1, ch, &rb_freq, &rb_mode);
-+
-+    if (retval != RIG_OK)
-+        RETURNFUNC(retval);
-+
-+    if ((long long) rb_freq != (long long) tx_freq || rb_mode != tx_mode)
-+    {
-+        rig_debug(RIG_DEBUG_ERR, "%s: channel %d TX slot not written "
-+                  "(read back %.0f Hz mode %d)\n",
-+                  __func__, ch, rb_freq, rb_mode);
-+        RETURNFUNC(-RIG_ERJCTED);
-+    }
-+
-+    RETURNFUNC(RIG_OK);
++    RETURNFUNC(rgo_one_write_mw_slot(rig, 1, ch, tx_freq, tx_mode, step, "000",
++                                     agc));
 +}
 +
 +/*
@@ -3839,8 +4170,8 @@ index 000000000..9f14549f3
 + * Deletes a memory channel by writing MW P1=0 with FREQ=0.
 + * Firmware >= 1.09: P1=0 + FREQ=0 is the explicit delete command.
 + * Firmware < 1.09:  P1=0 + FREQ=0 also cleared the channel (same effect).
-+ * FW 1.10 ignores MW in memory mode without answer, so the RX slot is read
-+ * back: still a frequency there -> -RIG_ERJCTED.
++ * FW 1.10 and 1.11 ignore MW in memory mode without answer, so the RX slot is
++ * read back: still a frequency there -> -RIG_ERJCTED.
 + */
 +static int rgo_one_delete_channel(RIG *rig, vfo_t vfo, const channel_t *chan)
 +{
@@ -3952,7 +4283,7 @@ index 000000000..9f14549f3
 +                  "%s: unexpected ID '%s' (expected ID006 for RGO ONE V6)\n",
 +                  __func__, idbuf);
 +    }
-+    else if (strchr(idbuf + 5, ' ') != NULL || strlen(idbuf) > 5)
++    else if (strlen(idbuf) > 5)
 +    {
 +        /* Old firmware (< 1.08): ID returns long format "ID006 <fw> <sn> ..." */
 +        rig_debug(RIG_DEBUG_WARN,
@@ -3967,6 +4298,31 @@ index 000000000..9f14549f3
 +                  __func__, idbuf);
 +    }
 +
++    /* Firmware version as a number, "FW0111" -> 111. 0 = unknown or older than
++     * 1.08; then the functions for FW 1.11+ stay off. */
++    priv->fw_rev_uint = 0;
++
++    if (retval == RIG_OK && strcmp(idbuf, "ID006") == 0)
++    {
++        char fwbuf[16];
++        int fw_major, fw_minor;
++
++        if (kenwood_transaction(rig, "FW", fwbuf, sizeof(fwbuf)) == RIG_OK
++                && strlen(fwbuf) == 6
++                && sscanf(fwbuf, "FW%2d%2d", &fw_major, &fw_minor) == 2)
++        {
++            priv->fw_rev_uint = fw_major * 100 + fw_minor;
++        }
++        else
++        {
++            rig_debug(RIG_DEBUG_WARN,
++                      "%s: could not read firmware version, split and IF bandwidth disabled\n",
++                      __func__);
++        }
++    }
++
++    rig_debug(RIG_DEBUG_VERBOSE, "%s: firmware %u\n", __func__, priv->fw_rev_uint);
++
 +    priv->is_emulation = 1;
 +
 +    RETURNFUNC(RIG_OK);
@@ -3975,14 +4331,14 @@ index 000000000..9f14549f3
 +/*
 + * RGO ONE rig capabilities
 + *
-+ * All parameters verified against RGO_ONE_V6_CAT_Manual1.01.pdf
++ * All parameters verified against RGO_ONE_V6_CAT_Manual1.05.pdf
 + */
 +struct rig_caps rgo_one_caps =
 +{
 +    RIG_MODEL(RIG_MODEL_RGOONE_V6),
 +    .model_name = "RGO ONE V6",
 +    .mfg_name = "LZ2JR",
-+    .version = "20261007.0",
++    .version = "20261222.0",
 +    .copyright = "LGPL",
 +    .status = RIG_STATUS_BETA,
 +    .rig_type = RIG_TYPE_TRANSCEIVER,
@@ -4008,7 +4364,10 @@ index 000000000..9f14549f3
 +        {  0, 99, RIG_MTYPE_MEM, { .freq = 1, .mode = 1 } },
 +        RIG_CHAN_END,
 +    },
-+    .targetable_vfo = RIG_TARGETABLE_FREQ,
++    /* PTT: TX/RX act on the rig as a whole. Without this flag the frontend may
++     * call set_vfo() before "PTT off" for another VFO, and a failing set_vfo()
++     * would keep the rig transmitting. */
++    .targetable_vfo = RIG_TARGETABLE_FREQ | RIG_TARGETABLE_PTT,
 +    .transceive = RIG_TRN_RIG,
 +    .agc_level_count = 3,
 +    .agc_levels = { RIG_AGC_OFF, RIG_AGC_FAST, RIG_AGC_SLOW },
@@ -4023,24 +4382,7 @@ index 000000000..9f14549f3
 +        RIG_FRNG_END,
 +    },
 +    .tx_range_list1 = {
-+        {kHz(1800),  kHz(2000),  RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(1800),  kHz(2000),  RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(3500),  kHz(4000),  RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(3500),  kHz(4000),  RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(7000),  kHz(7300),  RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(7000),  kHz(7300),  RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(10100), kHz(10150), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(10100), kHz(10150), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(14000), kHz(14350), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(14000), kHz(14350), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(18068), kHz(18168), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(18068), kHz(18168), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(21000), kHz(21450), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(21000), kHz(21450), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(24890), kHz(24990), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(24890), kHz(24990), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(28000), kHz(29700), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(28000), kHz(29700), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
++        RGOONE_TX_RANGES,
 +        RIG_FRNG_END,
 +    },
 +    .rx_range_list2 = {
@@ -4048,24 +4390,7 @@ index 000000000..9f14549f3
 +        RIG_FRNG_END,
 +    },
 +    .tx_range_list2 = {
-+        {kHz(1800),  kHz(2000),  RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(1800),  kHz(2000),  RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(3500),  kHz(4000),  RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(3500),  kHz(4000),  RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(7000),  kHz(7300),  RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(7000),  kHz(7300),  RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(10100), kHz(10150), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(10100), kHz(10150), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(14000), kHz(14350), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(14000), kHz(14350), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(18068), kHz(18168), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(18068), kHz(18168), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(21000), kHz(21450), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(21000), kHz(21450), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(24890), kHz(24990), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(24890), kHz(24990), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
-+        {kHz(28000), kHz(29700), RGOONE_OTHER_TX_MODES, 5000, 50000, RGOONE_VFO},
-+        {kHz(28000), kHz(29700), RGOONE_AM_TX_MODES, 5000, 12500, RGOONE_VFO},
++        RGOONE_TX_RANGES,
 +        RIG_FRNG_END,
 +    },
 +    .tuning_steps =  {
@@ -4077,9 +4402,13 @@ index 000000000..9f14549f3
 +    },
 +    /* mode/filter list, remember: order matters! */
 +    .filters =  {
++        /* first entry per mode = normal: IF filter off, roofing filter only.
++         * FW 1.11+ reports the real width, see rgo_one_get_mode(). */
 +        {RIG_MODE_SSB, kHz(2.7)},
-+        {RIG_MODE_CW | RIG_MODE_CWR, Hz(200)},
-+        {RIG_MODE_CW | RIG_MODE_CWR, kHz(2.2)},
++        {RIG_MODE_SSB, kHz(1.8)},
++        {RIG_MODE_CW | RIG_MODE_CWR, kHz(2.3)},
++        {RIG_MODE_CW | RIG_MODE_CWR, Hz(500)},
++        {RIG_MODE_CW | RIG_MODE_CWR, Hz(240)},
 +        {RIG_MODE_AM, kHz(6)},
 +        {RIG_MODE_FM, kHz(12)},
 +        {RIG_MODE_RTTY, Hz(500)},
@@ -4111,7 +4440,7 @@ index 000000000..9f14549f3
 +        [LVL_VOXGAIN] = {.min = {.f = 0}, .max = {.f = 1}, .step = {.f = 1.0f / 10.0f}},
 +        /* RGO PL: 000-010 */
 +        [LVL_COMP] = {.min = {.f = 0}, .max = {.f = 1}, .step = {.f = 1.0f / 10.0f}},
-+        /* RGO VD: 0000-1200 ms (val.i in 100ms-Einheiten: 0-12) */
++        /* RGO VD: 0000-1200 ms (val.i in units of 100 ms: 0-12) */
 +        [LVL_VOXDELAY] = {.min = {.i = 0}, .max = {.i = 12}, .step = {.i = 1}},
 +    },
 +    .str_cal = RGOONE_STR_CAL,
@@ -4128,17 +4457,16 @@ index 000000000..9f14549f3
 +    .set_xit = rgo_one_set_rit,
 +    .get_xit = rgo_one_get_rit,
 +    .set_mode = rgo_one_set_mode,
-+    .get_mode = kenwood_get_mode,
-+    .set_vfo = kenwood_set_vfo,
-+    .get_vfo = kenwood_get_vfo_if,
-+    .set_split_vfo = kenwood_set_split_vfo,
-+    .get_split_vfo = kenwood_get_split_vfo_if,
++    .get_mode = rgo_one_get_mode,
++    .set_vfo = rgo_one_set_vfo,
++    .get_vfo = rgo_one_get_vfo,
++    .set_split_vfo = rgo_one_set_split_vfo,
++    .get_split_vfo = rgo_one_get_split_vfo,
 +    .get_ptt = kenwood_get_ptt,
 +    .set_ptt = rgo_one_set_ptt,
 +#if defined(WIN32)
 +    .post_set_rts = rgo_one_post_set_rts,
 +#endif
-+    /* .get_dcd removed: BY command not in RGO CAT manual */
 +    .get_info = rgo_one_get_info,
 +    .set_mem = rgo_one_set_mem,
 +    .get_mem = rgo_one_get_mem,
@@ -4155,14 +4483,13 @@ index 000000000..9f14549f3
 +    .set_func = rgo_one_set_func,
 +    .get_func = rgo_one_get_func,
 +    .send_morse = rgo_one_send_morse,
++    .stop_morse = rgo_one_stop_morse,
 +    .wait_morse = rig_wait_morse,
 +    .send_voice_mem = rgo_one_send_voice_mem,
 +    .stop_voice_mem = rgo_one_stop_voice_mem,
 +    .vfo_op = rgo_one_vfo_op,
 +    .hamlib_check_rig_caps = HAMLIB_CHECK_RIG_CAPS
 +};
-+
-+extern struct rig_caps rgo_one_v1v5_caps;
 +
 +/*
 + * initrigs_rgo is called by rig_backend_load

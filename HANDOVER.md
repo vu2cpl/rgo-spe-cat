@@ -1,7 +1,7 @@
 # RGO ONE SPE CAT Server — Project Handover
 *For continuation in a new Claude session*
 
-**Created:** 2026-11-14 · **Last updated:** 2026-12-02 · **Type:** ESP firmware (ESP32-S3 N16R8)
+**Created:** 2026-11-14 · **Last updated:** 2026-12-24 · **Type:** ESP firmware (ESP32-S3 N16R8)
 
 ---
 
@@ -340,12 +340,19 @@ radio → SPE path doesn't need Wi-Fi.
   TS-480 anyway). Its screenshots show 57600 baud for V1-V5; ours answers
   only at 19200. Keep RTS PTT. Reference copy in `docs/hamlib-dj4wd/`: his source patch
   for Hamlib 4.7.1, test scripts, READMEs and screenshots (no binaries).
-  His README says the V1-V5 backend was never tested on V1-V5 hardware.
+  The patch there is 20261222.0 since 2026-12-24; its V1-V5 PTT is the same.
+  A V4 user tested the backend, but whether CAT PTT gave RF isn't stated.
 - Opening the radio's FTDI port from a Mac can briefly raise DTR/RTS. The
   firmware forces both low right after enumeration; on the Mac, check the
   radio's DTR/RTS PTT/key setting before probing.
 
 ## What changed
+
+- **2026-12-24** — Reference copy of DJ4WD's Hamlib patch updated from
+  20261007.0 to **20261222.0** (`docs/hamlib-dj4wd/`; the test scripts stay at
+  20261007.0). V1-V5 PTT is still `TX0;`/`RX;`, so no change to the box:
+  RTS PTT stays. The V1-V5 news is a fix to his RIT readback; split and filter
+  width are V6 with firmware 1.11 only. Details in its `NOTES.md`.
 
 - **2026-12-02** — README "PC software" now has the full WSJT-X Radio tab
   settings for the Mac (TS-480, `rgo-spe-cat.local:4533`, PTT CAT, Mode
