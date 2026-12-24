@@ -68,7 +68,7 @@
   SPE). Keyed up with the amp in operate on 3 bands 2026-11-14 — amp
   band matched each time. **Ready for service.**
 - Radio facts measured on the Mac (see "Radio — measured facts" below).
-- Git: private repo [vu2cpl/rgo-spe-cat](https://github.com/vu2cpl/rgo-spe-cat), branch `master`.
+- Git: public repo [vu2cpl/rgo-spe-cat](https://github.com/vu2cpl/rgo-spe-cat), branch `master`.
 
 ## Purpose and scope
 
@@ -261,6 +261,11 @@ radio → SPE path doesn't need Wi-Fi.
   **2 ordered 2026-11-19** from AliExpress diymore (33034299768, SGD
   11.13); Integrated Solution store and Robu.in are the fallbacks. On arrival: remove
   R1 and wire two new panel jacks direct to the board (no splitter).
+- [ ] Waiting for DJ4WD's answer in the
+  [groups.io thread](https://groups.io/g/RGO-ONE/topic/122917943) (Manoj asked
+  2026-12-24): did the V4 tester transmit FT8 from the PC with real RF? If yes
+  with CAT PTT only, compare firmware version and menus 02 / 33 with ours. If
+  RTS or VOX keyed it, nothing changes. Then update `docs/hamlib-dj4wd/NOTES.md`.
 - [ ] Optional: small status web page (deferred; MQTT + LED cover it for now)
 - [x] ~~Flash the TCP keepalive change and test that a vanished client's slot frees~~ — flashed OTA
   2026-12-02 17:58 on Manoj's OK, tested the same minute (What changed).
